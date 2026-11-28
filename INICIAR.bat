@@ -1,11 +1,11 @@
 @echo off
 setlocal
-title DEMO_TC - TechCampus
+title TechCampus
 cd /d "%~dp0"
 cls
 
 echo =====================================================
-echo                  DEMO_TC - TECHCAMPUS
+echo                  TECHCAMPUS
 echo =====================================================
 echo.
 
@@ -47,7 +47,7 @@ echo.
 echo [*] Preparando banco, seguranca e conta administrativa...
 call node setup-demo.js
 if errorlevel 1 (
-  echo [ERRO] Falha na preparacao da DEMO_TC.
+  echo [ERRO] Falha na preparacao do TechCampus.
   pause
   exit /b 1
 )
@@ -58,7 +58,7 @@ set "URL=http://localhost:%PORT%/"
 
 powershell -NoProfile -Command "$r=try{(Invoke-WebRequest -Uri '%URL%' -UseBasicParsing -TimeoutSec 2).StatusCode}catch{0};if($r -ge 200 -and $r -lt 500){exit 0}else{exit 1}" >nul 2>&1
 if not errorlevel 1 (
-  echo [INFO] A DEMO_TC ja esta respondendo em %URL%.
+  echo [INFO] O TechCampus ja esta respondendo em %URL%.
   start "" "%URL%"
   exit /b 0
 )
@@ -72,7 +72,7 @@ if not errorlevel 1 (
 )
 
 echo [*] Iniciando servidor em %URL%...
-start "DEMO_TC - Servidor" cmd /k "cd /d ""%~dp0"" && npm start"
+start "TechCampus - Servidor" cmd /k "cd /d ""%~dp0"" && npm start"
 
 echo [*] Aguardando o servidor...
 powershell -NoProfile -Command "$u='%URL%';for($i=0;$i -lt 30;$i++){try{$r=(Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 1).StatusCode;if($r -ge 200 -and $r -lt 500){Start-Process $u;exit 0}}catch{};Start-Sleep -Seconds 1};exit 1"
@@ -84,6 +84,6 @@ if errorlevel 1 (
 )
 
 echo.
-echo [OK] DEMO_TC iniciada com sucesso!
+echo [OK] TechCampus iniciado com sucesso!
 timeout /t 2 >nul
 exit /b 0
