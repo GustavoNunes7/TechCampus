@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 echo "====================================================="
-echo "                 DEMO_TC - TECHCAMPUS"
+echo "                 TECHCAMPUS"
 echo "====================================================="
 echo
 
