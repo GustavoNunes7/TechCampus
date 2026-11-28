@@ -3960,3 +3960,97 @@ body.sidebar-fechada #sistemaInicio .techcampus-footer {
   text-decoration-color: #a0a5ad !important;
   text-decoration-thickness: 1.5px !important;
 }
+
+
+/* Ajustes de legibilidade e responsividade: calendário e próximos avisos */
+#avisos .calendar-day {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+#avisos .calendar-events {
+  width: 100%;
+  min-width: 0;
+}
+#avisos .calendar-event {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 6px;
+  text-align: left;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  text-overflow: clip;
+}
+#avisos .calendar-event-title {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+#avisos .agenda-item {
+  width: 100%;
+  min-width: 0;
+  color: #f8f9fa;
+  background: #171c24;
+  border: 1px solid #343a40;
+  border-radius: 12px;
+  padding: 14px;
+  text-align: left;
+  align-items: flex-start;
+}
+#avisos .agenda-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#avisos .agenda-content h5 {
+  color: #f8f9fa;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#avisos .agenda-content p {
+  color: #c5ced8;
+  font-size: .78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#avisos .agenda-content small {
+  color: #aeb9c6;
+}
+#avisos .agenda-item:hover {
+  background: #1d2530;
+  border-color: #596575;
+}
+@media (max-width: 767.98px) {
+  #avisos .calendar-day { min-height: 66px; padding: 5px; }
+  #avisos .calendar-event { font-size: .58rem; }
+  #avisos .calendar-header { flex-wrap: wrap; gap: 12px; }
+  #avisos .agenda-item { gap: 10px; padding: 11px; }
+}
+
+
+/* Cards de destaque da página inicial: navegação direta para as seções */
+.aviso-card-link {
+  display: flex;
+  width: 100%;
+  color: inherit;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+.aviso-card-link:focus-visible {
+  outline: 3px solid #e34b55;
+  outline-offset: 4px;
+}
+.aviso-card-link:hover,
+.aviso-card-link:visited {
+  color: inherit;
+  text-decoration: none;
+}

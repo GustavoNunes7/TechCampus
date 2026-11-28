@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" />
-  <link rel="stylesheet" href="../landing/styles.css?v=20261020-6" />
-  <link rel="stylesheet" href="../frontend/styles/tema.css?v=20261109-pagamentos2">
+  <link rel="stylesheet" href="../landing/styles.css?v=20261128-cards-nav" />
+  <link rel="stylesheet" href="../frontend/styles/tema.css?v=20261128-hero-description">
   <link rel="icon" href="../landing/images/logoTechCampus.png">
   <title>TechCampus</title>
 <style>body { visibility: hidden; }</style>
@@ -180,7 +180,7 @@
 
                 <!-- Temporada de Formatura -->
                 <a href="#formatura" class="menu-item d-flex align-items-start gap-3 text-decoration-none text-white p-2 rounded">
-                    <img src="../landing/images/icon_formatura.svg" alt="Temporada de Formatura" width="30" height="30" class="flex-shrink-0 mt-1" />
+                    <img src="../landing/images/Icon_formatura.svg" alt="Temporada de Formatura" width="30" height="30" class="flex-shrink-0 mt-1" />
                     <div class="d-flex flex-column">
                         <span class="fw-bold fs-6">Temporada de Formatura</span>
                         <span class="text-white-50 small">Sua conquista merece celebração</span>
@@ -492,41 +492,7 @@
                     </div>
         
         
-                    <!-- PRIVACIDADE -->
-                    <div class="col-lg-6">
-                      <div class="card settings-card">
-                        <div class="settings-card-header">
-                          <div class="settings-icon">
-                            <i class="bi bi-shield-lock"></i>
-                          </div>
-                          <div>
-                            <h3>Privacidade</h3>
-                            <p>Controle a visibilidade das suas informações.</p>
-                          </div>
-                        </div>
-        
-        
-                        <div class="settings-option">
-                          <div>
-                            <strong>Exibir telefone</strong>
-                            <span>Permitir que seu telefone seja exibido.</span>
-                          </div>
-                          <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="exibirTelefone">
-                          </div>
-                        </div>
-        
-        
-                        <div class="settings-option">
-                          <div>
-                            <strong>Exibir e-mail</strong>Permitir que seu e-mail seja exibido.</span>
-                          </div>
-                          <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="exibirEmail">
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    <!-- PRIVACIDADE REMOVIDA DAS CONFIGURAÇÕES: agora fica em Meu Perfil. -->
         
         
                     <!-- SEGURANÇA -->
@@ -641,7 +607,7 @@
             <div class="row g-3">
               <!-- Card 1 -->
               <div class="col-lg-4 col-md-6">
-                <div class="aviso-card">
+                <a href="#avisos" class="aviso-card aviso-card-link" aria-label="Abrir avisos gerais da AAPM">
                   <div class="aviso-header">
                     <div class="icon-circle">
                       <i class="bi bi-broadcast"></i>
@@ -653,12 +619,12 @@
                     </div>
                   </div>
                   <i class="bi bi-arrow-right aviso-arrow"></i>
-                </div>
+                </a>
               </div>
 
               <!-- Card 2 -->
               <div class="col-lg-4 col-md-6">
-                <div class="aviso-card">
+                <a href="#avisos" class="aviso-card aviso-card-link" aria-label="Abrir calendário e eventos da escola">
                   <div class="aviso-header">
                     <div class="icon-circle">
                       <i class="bi bi-calendar-event"></i>
@@ -670,24 +636,24 @@
                     </div>
                   </div>
                   <i class="bi bi-arrow-right aviso-arrow"></i>
-                </div>
+                </a>
               </div>
 
               <!-- Card 3 -->
               <div class="col-lg-4 col-md-6">
-                <div class="aviso-card">
+                <a href="#pedidos" data-home-admin-target="#gerente" class="aviso-card aviso-card-link" aria-label="Abrir a loja de produtos">
                   <div class="aviso-header">
                     <div class="icon-circle">
                       <i class="bi bi-person-arms-up"></i>
                     </div>
                     <div>
-                      <div class="aviso-tag">Uniformes</div>
-                      <h4 class="aviso-title-card">Período de solicitação<br>de uniformes</h4>
-                      <p class="aviso-description">Fique atento às datas para solicitar seu uniforme com desconto.</p>
+                      <div class="aviso-tag" data-home-card-tag>Loja</div>
+                      <h4 class="aviso-title-card">Loja</h4>
+                      <p class="aviso-description">Confira os produtos disponíveis e faça seus pedidos.</p>
                     </div>
                   </div>
                   <i class="bi bi-arrow-right aviso-arrow"></i>
-                </div>
+                </a>
               </div>
             </div>
           </section>
@@ -914,7 +880,7 @@
             <strong class="preco-por">Por R$ 29,99</strong>
             <span class="badge-desconto">Economize 55.23%</span>
            </div>
-           <button class="btn btn-outline-danger text-white w-100 mt-3" type="button">Comprar / Reservar</button>
+           <button class="btn btn-outline-danger text-white w-100 mt-3" type="button">Comprar agora</button>
           </div>
          </div>
         </div>
@@ -939,7 +905,7 @@
             <strong class="preco-por">Por R$ 29,99</strong>
             <span class="badge-desconto">Economize 55.23%</span>
            </div>
-           <button class="btn btn-outline-danger text-white w-100 mt-3" type="button">Comprar / Reservar</button>
+           <button class="btn btn-outline-danger text-white w-100 mt-3" type="button">Comprar agora</button>
           </div>
          </div>
         </div>
@@ -1343,7 +1309,10 @@
     <div class="mb-4">
       <h2 class="fw-bold">Meus tokens de retirada</h2>
       <p class="text-secondary">Os tokens são gerados após a confirmação do pagamento e expiram em 15 minutos.</p>
-      <button type="button" class="btn btn-outline-danger" id="atualizarTokens">Atualizar pedidos</button>
+      <div class="d-flex flex-wrap gap-2">
+        <input type="search" id="pesquisaMeusTokens" class="form-control bg-dark text-white border-secondary" style="max-width:360px" placeholder="Pesquisar por pedido, produto ou status" aria-label="Pesquisar meus tokens">
+        <button type="button" class="btn btn-outline-danger" id="atualizarTokens">Atualizar pedidos</button>
+      </div>
     </div>
     <div id="listaTokens" class="row g-3"><p class="text-secondary">Carregando pedidos...</p></div>
     <div id="mensagemTokens" class="small mt-3" role="status"></div>
@@ -1993,157 +1962,31 @@
                 </div>
               </div>
             </div>
-            <!-- DESTINOS QUE JÁ RECEBEMOS -->
+            <!-- DESTINOS E PRÓXIMO PASSEIO -->
 <div class="mb-4 text-start">
-  <h5 class="fw-bold mb-3">Destinos que já recebemos</h5>
-
-  <div class="row g-3">
-
-    <!-- DESTINO 1 -->
-    <div class="col-12 col-sm-6 col-lg-3">
-      <div
-        class="destino-card rounded-3 overflow-hidden text-start destino-clicavel"
-        role="button"
-        tabindex="0"
-        data-bs-toggle="modal"
-        data-bs-target="#modalDestino"
-        data-local="Thermas Water Park"
-        data-endereco="Rodovia SP-304, Km 189 - São Pedro - SP"
-        data-descricao="Um dos principais parques aquáticos da região, com diversas atrações para aproveitar um dia completo de diversão."
-        data-imagem="../landing/images/thermasPark.jpg"
-        data-site="https://www.thermas.com.br/"
-      >
-
-        <img
-          src="../landing/images/thermasPark.jpg"
-          alt="Thermas Water Park"
-          class="img-fluid w-100 destino-img"
-        />
-
-        <div class="p-2 px-3 bg-dark-card">
-          <h6 class="fw-bold mb-0 text-truncate" style="font-size: 0.9rem">
-            Thermas Water Park
-          </h6>
-
-          <small
-            class="text-secondary d-block" style="font-size: 0.75rem"
-          >
-            São Pedro - SP
-          </small>
-        </div>
-
-      </div>
-    </div>
-
-
-    <!-- DESTINO 2 -->
-    <div class="col-12 col-sm-6 col-lg-3">
-      <div
-        class="destino-card rounded-3 overflow-hidden text-start destino-clicavel"
-        role="button"
-        tabindex="0"
-        data-bs-toggle="modal"
-        data-bs-target="#modalDestino"
-        data-local="Sítio Paraíso Verde"
-        data-endereco="Mairiporã - SP"
-        data-descricao="Um espaço cercado pela natureza, ideal para momentos de lazer, descanso e integração entre os alunos."
-        data-imagem="../landing/images/sitioParaisoVerde.jpg"
-        data-site="#"
-      >
-
-        <img
-          src="../landing/images/sitioParaisoVerde.jpg"
-          alt="Sítio Paraíso Verde"
-          class="img-fluid w-100 destino-img"
-        />
-
-        <div class="p-2 px-3 bg-dark-card">
-          <h6 class="fw-bold mb-0 text-truncate" style="font-size: 0.9rem"> Sítio Paraíso Verde</h6>
-
-          <small
-            class="text-secondary d-block"
-            style="font-size: 0.75rem"
-          >
-            Mairiporã - SP
-          </small>
-        </div>
-
-      </div>
-    </div>
-
-
-    <!-- DESTINO 3 -->
-    <div class="col-12 col-sm-6 col-lg-3">
-      <div
-        class="destino-card rounded-3 overflow-hidden text-start destino-clicavel"
-        role="button"
-        tabindex="0"
-        data-bs-toggle="modal"
-        data-bs-target="#modalDestino"
-        data-local="Hopi Hari"
-        data-endereco="Rodovia dos Bandeirantes, Km 72 - Vinhedo - SP"
-        data-descricao="Um dos maiores parques temáticos do Brasil, com atrações, brinquedos e espaços para diversão durante todo o dia."
-        data-imagem="../landing/images/hopihari.jpg"
-        data-site="https://www.hopihari.com.br/"
-      >
-
-        <img src="../landing/images/hopihari.jpg" alt="Hopi Hari" class="img-fluid w-100 destino-img"/>
-
-        <div class="p-2 px-3 bg-dark-card">
-          <h6 class="fw-bold mb-0 text-truncate" style="font-size: 0.9rem"> Hopi Hari </h6>
-
-          <small
-            class="text-secondary d-block"
-            style="font-size: 0.75rem"
-          >
-            Vinhedo - SP
-          </small>
-        </div>
-
-      </div>
-    </div>
-
-
-    <!-- DESTINO 4 -->
-    <div class="col-12 col-sm-6 col-lg-3">
-      <div
-        class="destino-card rounded-3 overflow-hidden text-start destino-clicavel"
-        role="button"
-        tabindex="0"
-        data-bs-toggle="modal"
-        data-bs-target="#modalDestino"
-        data-local="Sítio Recanto Feliz"
-        data-endereco="Atibaia - SP"
-        data-descricao="Um espaço de lazer e contato com a natureza, pensado para proporcionar um dia agradável de confraternização."
-        data-imagem="../landing/images/sitioRecantoFeliz.jpg"
-        data-site="#"
-      >
-
-        <img
-          src="../landing/images/sitioRecantoFeliz.jpg"
-          alt="Sítio Recanto Feliz"
-          class="img-fluid w-100 destino-img"
-        />
-
-        <div class="p-2 px-3 bg-dark-card">
-          <h6 class="fw-bold mb-0 text-truncate" style="font-size: 0.9rem">
-            Sítio Recanto Feliz
-          </h6>
-
-          <small
-            class="text-secondary d-block"
-            style="font-size: 0.75rem"
-          >
-            Atibaia - SP
-          </small>
-        </div>
-
-      </div>
-    </div>
-
-  </div>
+ <h5 class="fw-bold mb-3">Próximo passeio</h5>
+ <div class="row g-3" id="formaturaProximoLista"><div class="col-12 text-secondary small">Carregando...</div></div>
 </div>
-
+<div class="mb-4 text-start">
+ <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+  <h5 class="fw-bold mb-0">Destinos que já recebemos</h5>
+  <button type="button" id="formaturaNovoDestino" class="btn btn-outline-danger p-0 d-none" style="width:34px;height:34px;min-width:34px" title="Adicionar destino ou passeio" aria-label="Adicionar destino ou passeio"><i class="bi bi-plus-lg"></i></button>
+ </div>
+ <div class="row g-3" id="formaturaDestinosLista"><div class="col-12 text-secondary small">Carregando...</div></div>
+</div>
+<div class="modal fade" id="modalEditarDestino" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content bg-dark text-white border-secondary">
+ <div class="modal-header border-secondary"><h5 class="modal-title" id="formaturaDestinoModalTitulo">Adicionar local</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+ <form id="formaturaDestinoForm"><div class="modal-body"><input type="hidden" id="formaturaDestinoId"><div class="row g-3">
+ <div class="col-md-6"><label class="form-label">Tipo</label><select class="form-select bg-dark text-white border-secondary" id="formaturaDestinoTipo"><option value="destino">Destino recebido</option><option value="proximo">Próximo passeio</option></select></div>
+ <div class="col-md-6"><label class="form-label">Nome do local</label><input class="form-control bg-dark text-white border-secondary" id="formaturaDestinoNome" maxlength="150" required></div>
+ <div class="col-12"><label class="form-label">Endereço</label><input class="form-control bg-dark text-white border-secondary" id="formaturaDestinoEndereco" maxlength="300" required></div>
+ <div class="col-12"><label class="form-label">Sobre o local</label><textarea class="form-control bg-dark text-white border-secondary" id="formaturaDestinoDescricao" rows="3" maxlength="3000" required></textarea></div>
+ <div class="col-md-6"><label class="form-label">Foto do local (JPG/PNG)</label><input class="form-control bg-dark text-white border-secondary" id="formaturaDestinoFoto" type="file" accept="image/png,image/jpeg"></div>
+ <div class="col-md-6"><label class="form-label">Data do próximo passeio</label><input class="form-control bg-dark text-white border-secondary" id="formaturaDestinoData" type="date"></div>
+ <div class="col-12"><label class="form-label">Site do local (opcional)</label><input class="form-control bg-dark text-white border-secondary" id="formaturaDestinoSite" type="url" placeholder="https://..."></div>
+ </div><div class="small text-secondary mt-2">Se não houver site, deixe em branco e o botão Saiba mais ficará oculto.</div><div id="formaturaDestinoMsg" class="small mt-2"></div></div>
+ <div class="modal-footer border-secondary"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-danger">Salvar</button></div></form>
+</div></div></div>
 
 <!-- MODAL DE INFORMAÇÕES DO DESTINO -->
 <div
@@ -2208,6 +2051,20 @@
             <i class="bi bi-box-arrow-up-right me-2"></i>
             Saiba mais
           </a>
+          <div id="modalDestinoAlunoAcoes" class="d-none mt-3">
+            <button type="button" id="modalDestinoInteresse" class="btn btn-danger fw-semibold"><i class="bi bi-heart me-2"></i>Tenho interesse</button>
+            <small id="modalDestinoInteresseMsg" class="d-block text-secondary mt-2" aria-live="polite"></small>
+          </div>
+          <div id="modalDestinoAdminAcoes" class="d-none mt-3 pt-3 border-top border-secondary">
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" id="modalDestinoEditar" class="btn btn-sm btn-outline-light"><i class="bi bi-pencil me-1"></i>Editar</button>
+              <button type="button" id="modalDestinoExcluir" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Excluir</button>
+            </div>
+            <div id="formaturaInteressesAdmin" class="mt-3">
+              <div class="d-flex align-items-center justify-content-between gap-2 mb-2"><h6 class="fw-bold mb-0">Alunos interessados</h6><button type="button" id="formaturaAtualizarInteresses" class="btn btn-sm btn-outline-secondary" title="Atualizar lista"><i class="bi bi-arrow-clockwise"></i></button></div>
+              <div id="formaturaInteressesLista" class="d-grid gap-2"><div class="text-secondary small">Carregando...</div></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2851,12 +2708,16 @@
       <form id="formAgendamento">
         <div class="modal-body">
           <input type="hidden" id="agendamentoTipo">
+          <div id="tcQuadraCampos">
+            <div class="mb-3"><label for="agendamentoNome" class="form-label">Nome da atividade</label><input type="text" id="agendamentoNome" class="form-control bg-dark text-white border-secondary" maxlength="120" placeholder="Ex.: Treino de vôlei"></div>
+            <div class="mb-3"><label for="agendamentoDescricao" class="form-label">Descrição</label><textarea id="agendamentoDescricao" class="form-control bg-dark text-white border-secondary" rows="2" maxlength="1000" placeholder="Descreva brevemente a atividade"></textarea></div>
+          </div>
           <div class="mb-3">
             <label for="agendamentoData" class="form-label">Data</label>
             <input type="date" id="agendamentoData" class="form-control bg-dark text-white border-secondary" required>
           </div>
           <div class="mb-0">
-            <label for="agendamentoHorario" class="form-label">Horário (1 hora de duração)</label>
+            <label for="agendamentoHorario" class="form-label">Horário de início</label>
             <select id="agendamentoHorario" class="form-select bg-dark text-white border-secondary" required>
               <option value="" selected disabled>Selecione</option>
               <option value="07:30">07:30</option>
@@ -2867,6 +2728,7 @@
               <option value="18:30">18:30</option>
             </select>
           </div>
+          <div class="mb-0" id="tcDuracaoGrupo"><label for="agendamentoDuracao" class="form-label">Tempo de uso (máximo 3 horas)</label><select id="agendamentoDuracao" class="form-select bg-dark text-white border-secondary"><option value="1">1 hora</option><option value="2">2 horas</option><option value="3">3 horas</option></select></div>
           <p id="agendamentoMsg" class="small mt-3 mb-0"></p>
         </div>
         <div class="modal-footer border-secondary">
@@ -2894,7 +2756,7 @@
 
         <!-- DESENVOLVEDORES -->
         <div class="col-lg-4 col-md-6 text-center">
-          <a href="https://gustavonunes7.github.io/COD_NEW_ERA/" class="footer-title mb-2" target="_blank"> Desenvolvido por COD NEW ERA </a>
+          <a href="https://codnewera.vercel.app/" class="footer-title mb-2" target="_blank"> Desenvolvido por COD NEW ERA </a>
           <p class="footer-year mb-0">&copy; 2026 TechCampus. Todos os direitos reservados.</p>
         </div>
 
@@ -2927,16 +2789,21 @@
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/frontend/js/senha.js"></script>
+  <script src="/frontend/js/mostrar-senha.js" defer></script>
   <script src="../landing/script.js"></script>
-  <script src="/frontend/js/calendario.js?v=20261020-9" defer></script>
+  <script src="/frontend/js/calendario.js?v=20261125-2" defer></script>
+  <script src="/frontend/js/formatura.js?v=20261128-1" defer></script>
+  <script src="/frontend/js/agendamentos.js?v=20261128-2" defer></script>
   <script src="../frontend/js/tema.js" defer></script>
   <script src="js/checkout.js"></script>
-  <script src="../frontend/js/loja.js?v=confirmar-pedido-20261109-4"></script>
+  <script src="../frontend/js/loja.js?v=gerenciamento-jogos-20261128-1"></script>
   <script src="js/pagamentos-financeiro.js"></script>
 
-  <script src="/frontend/js/notificacoes.js" defer></script>
+  <script src="/frontend/js/notificacoes.js?v=20261128-1" defer></script>
   <script src="/frontend/js/perfil-integracao.js" defer></script>
   <script src="/frontend/js/tokens-pedidos.js" defer></script>
   <script src="/frontend/js/avisos-admin.js?v=20261020-5" defer></script>
+  <script src="/frontend/js/admin-gestao.js?v=docs-admin-20261128-2" defer></script>
+  <script src="/frontend/js/cookies.js" defer></script>
 </body>
 </html>

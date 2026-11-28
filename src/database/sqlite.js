@@ -156,9 +156,40 @@ CREATE TABLE IF NOT EXISTS despesas_financeiras (
 );
 CREATE INDEX IF NOT EXISTS idx_despesas_data ON despesas_financeiras(data_despesa);
 CREATE INDEX IF NOT EXISTS idx_mov_estoque_produto_data ON movimentacoes_estoque(produto_id,criado_em);
+
+CREATE TABLE IF NOT EXISTS estoque_jogos (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ nome TEXT NOT NULL UNIQUE,
+ descricao TEXT DEFAULT '',
+ quantidade_total INTEGER NOT NULL DEFAULT 0 CHECK(quantidade_total >= 0),
+ quantidade_disponivel INTEGER NOT NULL DEFAULT 0 CHECK(quantidade_disponivel >= 0),
+ ativo INTEGER NOT NULL DEFAULT 1 CHECK(ativo IN (0,1)),
+ criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS agendamento_jogos (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ agendamento_id INTEGER NOT NULL REFERENCES agendamentos(id) ON DELETE CASCADE,
+ jogo_id INTEGER NOT NULL REFERENCES estoque_jogos(id),
+ quantidade INTEGER NOT NULL CHECK(quantidade > 0)
+);
+CREATE INDEX IF NOT EXISTS idx_agendamentos_periodo ON agendamentos(recurso,inicio,fim,status);
+CREATE INDEX IF NOT EXISTS idx_agendamento_jogos_agendamento ON agendamento_jogos(agendamento_id);
+
 `);
+
+// Migrações do catálogo e do ciclo de empréstimo de jogos.
+const colunasEstoqueJogos = db.prepare("PRAGMA table_info(estoque_jogos)").all().map((c) => c.name);
+if (!colunasEstoqueJogos.includes("valor_reposicao_centavos")) db.exec("ALTER TABLE estoque_jogos ADD COLUMN valor_reposicao_centavos INTEGER NOT NULL DEFAULT 0 CHECK(valor_reposicao_centavos >= 0)");
+const colunasAgendamentosJogos = db.prepare("PRAGMA table_info(agendamentos)").all().map((c) => c.name);
+if (!colunasAgendamentosJogos.includes("retirado_em")) db.exec("ALTER TABLE agendamentos ADD COLUMN retirado_em TEXT");
+if (!colunasAgendamentosJogos.includes("devolvido_em")) db.exec("ALTER TABLE agendamentos ADD COLUMN devolvido_em TEXT");
+if (!colunasAgendamentosJogos.includes("cobranca_centavos")) db.exec("ALTER TABLE agendamentos ADD COLUMN cobranca_centavos INTEGER NOT NULL DEFAULT 0");
+if (!colunasAgendamentosJogos.includes("cobranca_motivo")) db.exec("ALTER TABLE agendamentos ADD COLUMN cobranca_motivo TEXT");
+const colunasUsuariosJogos = db.prepare("PRAGMA table_info(usuarios)").all().map((c) => c.name);
+if (!colunasUsuariosJogos.includes("emprestimos_bloqueado_ate")) db.exec("ALTER TABLE usuarios ADD COLUMN emprestimos_bloqueado_ate TEXT");
 
 const colunasPedidos = db.prepare("PRAGMA table_info(pedidos)").all().map((c) => c.name);
 if (!colunasPedidos.includes("chave_idempotencia")) db.exec("ALTER TABLE pedidos ADD COLUMN chave_idempotencia TEXT");
+if (!colunasPedidos.includes("token_validado_em")) db.exec("ALTER TABLE pedidos ADD COLUMN token_validado_em TEXT");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_pedidos_idempotencia_usuario ON pedidos(usuario_id,chave_idempotencia) WHERE chave_idempotencia IS NOT NULL");
 module.exports = { db, ready: Promise.resolve() };

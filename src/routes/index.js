@@ -23,6 +23,24 @@ const get = (table, id) =>
   db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id);
 const allowed = (value, values) => values.includes(value);
 
+// Saldo inicial demonstrativo da DEMO_TC (lançado uma única vez por banco).
+// Mantido separado de pagamentos reais para não falsificar vendas.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS ajustes_saldo_financeiro (
+    chave TEXT PRIMARY KEY,
+    descricao TEXT NOT NULL,
+    valor_centavos INTEGER NOT NULL,
+    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+db.prepare(`
+  INSERT INTO ajustes_saldo_financeiro(chave,descricao,valor_centavos)
+  VALUES('saldo_inicial_demo','Saldo inicial demonstrativo',10000)
+  ON CONFLICT(chave) DO UPDATE SET
+    descricao=excluded.descricao,
+    valor_centavos=excluded.valor_centavos
+`).run();
+
 // PAGAMENTOS E CONTROLE FINANCEIRO
 r.use(require("./pagamentos"));
 
@@ -47,6 +65,10 @@ if (!colunasToken.includes("usado_em")) db.exec("ALTER TABLE tokens_retirada ADD
 // Campo persistente para marcar eventos como ocorridos.
 const colunasAvisos = db.prepare("PRAGMA table_info(avisos)").all().map((c) => c.name);
 if (!colunasAvisos.includes("ocorrido")) db.exec("ALTER TABLE avisos ADD COLUMN ocorrido INTEGER NOT NULL DEFAULT 0 CHECK(ocorrido IN (0,1))");
+const colunasAgendamentos = db.prepare("PRAGMA table_info(agendamentos)").all().map((c) => c.name);
+if (colunasAgendamentos.length && !colunasAgendamentos.includes("motivo_cancelamento")) db.exec("ALTER TABLE agendamentos ADD COLUMN motivo_cancelamento TEXT");
+if (colunasAgendamentos.length && !colunasAgendamentos.includes("titulo")) db.exec("ALTER TABLE agendamentos ADD COLUMN titulo TEXT");
+if (colunasAgendamentos.length && !colunasAgendamentos.includes("descricao")) db.exec("ALTER TABLE agendamentos ADD COLUMN descricao TEXT");
 
 // Caixa de notificações para aluno e administrador.
 db.exec(`
@@ -59,6 +81,15 @@ db.exec(`
     criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 `);
+db.exec(`
+  CREATE TABLE IF NOT EXISTS preferencias_privacidade (
+    usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+    notificacoes_sistema INTEGER NOT NULL DEFAULT 1 CHECK(notificacoes_sistema IN (0,1)),
+    exibir_telefone INTEGER NOT NULL DEFAULT 0 CHECK(exibir_telefone IN (0,1)),
+    exibir_email INTEGER NOT NULL DEFAULT 0 CHECK(exibir_email IN (0,1)),
+    atualizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
 const colunasUsuario = db.prepare("PRAGMA table_info(usuarios)").all().map((c) => c.name);
 if (!colunasUsuario.includes("ativo")) db.exec("ALTER TABLE usuarios ADD COLUMN ativo INTEGER NOT NULL DEFAULT 1");
 if (!colunasUsuario.includes("foto_url")) db.exec("ALTER TABLE usuarios ADD COLUMN foto_url TEXT");
@@ -68,10 +99,17 @@ if (!colunasUsuario.includes("cpf")) db.exec("ALTER TABLE usuarios ADD COLUMN cp
 if (!colunasUsuario.includes("data_nascimento")) db.exec("ALTER TABLE usuarios ADD COLUMN data_nascimento TEXT");
 if (!colunasUsuario.includes("genero")) db.exec("ALTER TABLE usuarios ADD COLUMN genero TEXT");
 if (!colunasUsuario.includes("observacao")) db.exec("ALTER TABLE usuarios ADD COLUMN observacao TEXT");
+db.exec("CREATE TABLE IF NOT EXISTS quadra_publicacoes (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL REFERENCES usuarios(id), titulo TEXT NOT NULL, descricao TEXT NOT NULL, autor_nome TEXT NOT NULL, autorizado_divulgacao INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pendente', criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, aprovado_em TEXT)");
 function notificarAdmins(titulo, mensagem) {
   const admins = db.prepare("SELECT id FROM usuarios WHERE papel='admin' AND ativo=1").all();
   const inserir = db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)");
   const tx = db.transaction(() => admins.forEach((u) => inserir.run(u.id, titulo, mensagem)));
+  tx();
+}
+function notificarAlunosAtivos(titulo,mensagem) {
+  const alunos=db.prepare("SELECT u.id FROM usuarios u LEFT JOIN preferencias_privacidade p ON p.usuario_id=u.id WHERE u.papel='aluno' AND u.ativo=1 AND COALESCE(p.notificacoes_sistema,1)=1").all();
+  const inserir=db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)");
+  const tx=db.transaction(()=>alunos.forEach(u=>inserir.run(u.id,titulo,mensagem)));
   tx();
 }
 
@@ -205,6 +243,27 @@ r.get("/perfil", autenticar, (req, res) => {
   const u = get("usuarios", req.usuario.id);
   if (!u) return res.sendStatus(401);
   res.json(publicUser(u));
+});
+
+// Preferências privadas: cada aluno só consulta e altera as próprias opções.
+r.get("/preferencias", autenticar, (req, res) => {
+  db.prepare("INSERT OR IGNORE INTO preferencias_privacidade(usuario_id) VALUES(?)").run(req.usuario.id);
+  const p = db.prepare("SELECT notificacoes_sistema,exibir_telefone,exibir_email FROM preferencias_privacidade WHERE usuario_id=?").get(req.usuario.id);
+  res.json(p || { notificacoes_sistema: 1, exibir_telefone: 0, exibir_email: 0 });
+});
+r.patch("/preferencias", autenticar, (req, res) => {
+  const atual = db.prepare("SELECT * FROM preferencias_privacidade WHERE usuario_id=?").get(req.usuario.id) || {};
+  const valor = (chave, padrao) => req.body[chave] === undefined ? Number(atual[chave] ?? padrao) : (req.body[chave] === true || req.body[chave] === 1 ? 1 : req.body[chave] === false || req.body[chave] === 0 ? 0 : -1);
+  const notificacoes = valor("notificacoes_sistema", 1);
+  const telefone = valor("exibir_telefone", 0);
+  const email = valor("exibir_email", 0);
+  if ([notificacoes, telefone, email].some(v => v < 0)) return bad(res, "Preferências inválidas.");
+  db.prepare(`INSERT INTO preferencias_privacidade(usuario_id,notificacoes_sistema,exibir_telefone,exibir_email,atualizado_em)
+    VALUES(?,?,?,?,CURRENT_TIMESTAMP)
+    ON CONFLICT(usuario_id) DO UPDATE SET notificacoes_sistema=excluded.notificacoes_sistema,
+    exibir_telefone=excluded.exibir_telefone,exibir_email=excluded.exibir_email,atualizado_em=CURRENT_TIMESTAMP`)
+    .run(req.usuario.id, notificacoes, telefone, email);
+  res.json({ notificacoes_sistema: notificacoes, exibir_telefone: telefone, exibir_email: email });
 });
 r.patch("/perfil", autenticar, (req, res) => {
   const u = get("usuarios", req.usuario.id);
@@ -474,13 +533,51 @@ r.get("/admin/financeiro/resumo", autenticar, admin, (req, res) => {
     FROM despesas_financeiras d LEFT JOIN produtos pr ON pr.id=d.produto_id
     LEFT JOIN usuarios u ON u.id=d.usuario_id ORDER BY d.data_despesa DESC,d.id DESC LIMIT 30`).all();
   const estoque=db.prepare("SELECT COUNT(*) produtos,COALESCE(SUM(estoque),0) unidades,SUM(CASE WHEN estoque<=3 THEN 1 ELSE 0 END) baixo FROM produtos WHERE ativo=1 AND excluido=0").get();
-  res.json({mes,receita_centavos:receitaMes,despesas_centavos:despesaMes,resultado_centavos:receitaMes-despesaMes,grafico,mais_vendidos:maisVendidos,despesas:ultimasDespesas,estoque});
+  const receitasAcumuladas=Number(db.prepare("SELECT COALESCE(SUM(valor_centavos),0) total FROM pagamentos WHERE status='confirmado'").get().total);
+  const saldoInicialCentavos=Number(db.prepare("SELECT COALESCE(SUM(valor_centavos),0) total FROM ajustes_saldo_financeiro").get().total);
+  const despesasAcumuladas=Number(db.prepare("SELECT COALESCE(SUM(valor_centavos),0) total FROM despesas_financeiras").get().total);
+  const saldoDisponivelCentavos=saldoInicialCentavos+receitasAcumuladas-despesasAcumuladas;
+  res.json({mes,receita_centavos:receitaMes,despesas_centavos:despesaMes,resultado_centavos:receitaMes-despesaMes,saldo_inicial_centavos:saldoInicialCentavos,saldo_disponivel_centavos:saldoDisponivelCentavos,grafico,mais_vendidos:maisVendidos,despesas:ultimasDespesas,estoque});
 });
 r.post("/admin/financeiro/despesas", autenticar, admin, (req,res)=>{
   const categoria=clean(req.body.categoria,40),descricao=clean(req.body.descricao,180),valor=Number(req.body.valor_centavos),data=clean(req.body.data_despesa,10);
   if(!categoria||!descricao||!Number.isSafeInteger(valor)||valor<=0||!/^\d{4}-\d{2}-\d{2}$/.test(data)||!Number.isFinite(Date.parse(data+"T12:00:00"))) return bad(res,"Informe categoria, descrição, valor e data válidos.");
   const info=db.prepare("INSERT INTO despesas_financeiras(categoria,descricao,valor_centavos,data_despesa,usuario_id) VALUES(?,?,?,?,?)").run(categoria,descricao,valor,data,req.usuario.id);
   res.status(201).json(db.prepare("SELECT * FROM despesas_financeiras WHERE id=?").get(info.lastInsertRowid));
+});
+r.post("/admin/estoque/compras-jogos", autenticar, admin, (req,res)=>{
+  const nome=clean(req.body.nome,100),descricao=clean(req.body.descricao,300);
+  const quantidade=Number(req.body.quantidade),custo=Number(req.body.custo_unitario_centavos);
+  const data=clean(req.body.data_compra,10),observacao=clean(req.body.observacao,180);
+  if(!nome||!Number.isInteger(quantidade)||quantidade<1||quantidade>500||
+     !Number.isSafeInteger(custo)||custo<1||custo>100000000||
+     !/^\d{4}-\d{2}-\d{2}$/.test(data)||!Number.isFinite(Date.parse(data+"T12:00:00")))
+    return bad(res,"Informe jogo, quantidade, custo unitário e data válidos.");
+  const total=quantidade*custo;
+  if(!Number.isSafeInteger(total)||total<=0)return bad(res,"Valor total da compra inválido.");
+  let jogoId;
+  try{
+    db.transaction(()=>{
+      const receitas=Number(db.prepare("SELECT COALESCE(SUM(valor_centavos),0) total FROM pagamentos WHERE status='confirmado'").get().total);
+      const saldoInicial=Number(db.prepare("SELECT COALESCE(SUM(valor_centavos),0) total FROM ajustes_saldo_financeiro").get().total);
+      const despesas=Number(db.prepare("SELECT COALESCE(SUM(valor_centavos),0) total FROM despesas_financeiras").get().total);
+      const saldo=saldoInicial+receitas-despesas;
+      if(total>saldo)throw new Error("Saldo insuficiente. Disponível: R$ "+(Math.max(0,saldo)/100).toFixed(2).replace(".",",")+". Total da compra: R$ "+(total/100).toFixed(2).replace(".",",")+".");
+      let jogo=db.prepare("SELECT * FROM estoque_jogos WHERE nome=?").get(nome);
+      if(jogo){
+        db.prepare("UPDATE estoque_jogos SET descricao=?,quantidade_total=quantidade_total+?,quantidade_disponivel=quantidade_disponivel+?,valor_reposicao_centavos=?,ativo=1 WHERE id=?")
+          .run(descricao||jogo.descricao,quantidade,quantidade,custo,jogo.id);
+        jogoId=jogo.id;
+      }else{
+        const info=db.prepare("INSERT INTO estoque_jogos(nome,descricao,quantidade_total,quantidade_disponivel,valor_reposicao_centavos) VALUES(?,?,?,?,?)")
+          .run(nome,descricao,quantidade,quantidade,custo);
+        jogoId=Number(info.lastInsertRowid);
+      }
+      db.prepare("INSERT INTO despesas_financeiras(categoria,descricao,valor_centavos,data_despesa,origem,quantidade,usuario_id) VALUES('Jogos',?,?,?,'compra_estoque',?,?)")
+        .run("Compra de jogos: "+nome+(observacao?" · "+observacao:""),total,data,quantidade,req.usuario.id);
+    })();
+  }catch(e){return res.status(400).json({erro:e.message||"Não foi possível registrar a compra."});}
+  res.status(201).json({ok:true,jogo:get("estoque_jogos",jogoId),quantidade,valor_total_centavos:total});
 });
 r.post("/admin/estoque/compras", autenticar, admin, (req,res)=>{
   const produtoId=positiveId(req.body.produto_id),quantidade=Number(req.body.quantidade),custo=Number(req.body.custo_unitario_centavos),data=clean(req.body.data_compra,10),observacao=clean(req.body.observacao,180),produto=get("produtos",produtoId);
@@ -637,6 +734,10 @@ r.post("/pedidos", autenticar, (req, res) => {
       }
       return { id: info.lastInsertRowid, repetido: false };
     })();
+    if (!resultado.repetido) {
+      const pedido = get("pedidos", resultado.id);
+      notificarAdmins("Novo pedido recebido", `O aluno #${pedido.usuario_id} realizou o pedido #${resultado.id}. Acesse o painel para conferir os itens e o pagamento.`);
+    }
     res.status(resultado.repetido ? 200 : 201).json(detalharPedido(resultado.id));
   } catch (e) {
     return bad(res, e.message);
@@ -918,6 +1019,8 @@ r.patch("/pedidos/:id/status", autenticar, admin, (req, res) => {
       db.prepare("UPDATE pagamentos SET status='cancelado' WHERE pedido_id=? AND status='pendente'").run(p.id);
     }
   })();
+  db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)")
+    .run(p.usuario_id, "Atualização do pedido", `Seu pedido #${p.id} foi atualizado para: ${status}.`);
   res.json(detalharPedido(p.id));
 });
 // Renovação manual de token expirado, mantendo a regra de um token ativo por pedido.
@@ -936,6 +1039,8 @@ r.post("/pedidos/:id/token/renovar", autenticar, (req, res) => {
   while (db.prepare("SELECT id FROM tokens_retirada WHERE token=? AND id<>?").get(novoToken, registro.id));
   db.prepare("UPDATE tokens_retirada SET token=?, expira_em=?, criado_em=CURRENT_TIMESTAMP WHERE id=?")
     .run(novoToken, Date.now() + 15 * 60 * 1000, registro.id);
+  db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)")
+    .run(pedido.usuario_id, "Token IoT renovado", `Um novo token de retirada foi liberado para o pedido #${pedido.id}.`);
   res.json({ token: novoToken, expiraEm: Date.now() + 15 * 60 * 1000, status: "ativo" });
 });
 
@@ -960,7 +1065,23 @@ r.post(["/iot/validar", "/iot/validate"], iotLimit, (req, res) => {
   if (registro.usado || registro.pedido_status === "entregue") return res.status(409).json({ valido: false, erro: "Token já utilizado." });
   if (registro.pedido_status === "cancelado" || registro.pedido_status === "rejeitado") return res.status(409).json({ valido: false, erro: "Pedido cancelado ou rejeitado." });
   if (registro.expira_em && registro.expira_em < Date.now()) return res.status(410).json({ valido: false, erro: "Token expirado. Solicite ajuda à AAPM." });
-  res.json({ valido: true, pedidoId: registro.pedido_id, produtos: registro.produtos, expiraEm: registro.expira_em });
+  // Registra a validação sem concluir a retirada nem consumir o token.
+  const validacaoAnterior = db.prepare("SELECT token_validado_em FROM pedidos WHERE id=?").get(registro.pedido_id);
+  if (!validacaoAnterior?.token_validado_em) {
+    db.prepare("UPDATE pedidos SET token_validado_em=CURRENT_TIMESTAMP WHERE id=?").run(registro.pedido_id);
+    const pedido = get("pedidos", registro.pedido_id);
+    db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)")
+      .run(pedido.usuario_id, "Token validado", `O token do pedido #${pedido.id} foi validado pelo aplicativo. A retirada ainda não foi concluída.`);
+    notificarAdmins("Token validado no aplicativo", `O token do pedido #${pedido.id} foi validado. A retirada ainda não foi concluída.`);
+  }
+  const atualizado = get("pedidos", registro.pedido_id);
+  res.json({
+    valido: true,
+    pedidoId: registro.pedido_id,
+    produtos: registro.produtos,
+    expiraEm: registro.expira_em,
+    validadoEm: atualizado.token_validado_em
+  });
 });
 r.post(["/iot/confirmar", "/iot/confirm"], iotLimit, (req, res) => {
   const token = clean(req.body.token, 20);
@@ -989,6 +1110,8 @@ r.post(["/iot/confirmar", "/iot/confirm"], iotLimit, (req, res) => {
 
 // Notificações privadas do usuário autenticado.
 r.get("/notificacoes", autenticar, (req, res) => {
+  const pref = db.prepare("SELECT notificacoes_sistema FROM preferencias_privacidade WHERE usuario_id=?").get(req.usuario.id);
+  if (pref && Number(pref.notificacoes_sistema) === 0) return res.json([]);
   res.json(db.prepare("SELECT * FROM notificacoes WHERE usuario_id=? ORDER BY id DESC LIMIT 100").all(req.usuario.id));
 });
 r.patch("/notificacoes/:id/lida", autenticar, (req, res) => {
@@ -996,7 +1119,17 @@ r.patch("/notificacoes/:id/lida", autenticar, (req, res) => {
   if (!result.changes) return res.sendStatus(404);
   res.json({ ok: true });
 });
+r.delete("/notificacoes/:id", autenticar, (req, res) => {
+  const result = db.prepare("DELETE FROM notificacoes WHERE id=? AND usuario_id=?")
+    .run(positiveId(req.params.id), req.usuario.id);
+  if (!result.changes) return res.sendStatus(404);
+  res.json({ ok: true });
+});
 
+// Migração: registrar confirmação de visualização pelo administrador.
+const colunasDocumentos = db.prepare("PRAGMA table_info(documentos)").all().map((c) => c.name);
+if (!colunasDocumentos.includes("visualizado_em")) db.exec("ALTER TABLE documentos ADD COLUMN visualizado_em TEXT");
+if (!colunasDocumentos.includes("visualizado_por")) db.exec("ALTER TABLE documentos ADD COLUMN visualizado_por INTEGER REFERENCES usuarios(id)");
 // Documentos: arquivos privados, acesso autenticado, PDF/JPG/PNG até 50 MB
 const uploadDir = path.resolve(__dirname, "../../uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -1119,7 +1252,7 @@ r.get("/documentos", autenticar, (req, res) =>
     req.usuario.papel === "admin"
       ? db
           .prepare(
-            "SELECT id,usuario_id,nome,mime,tamanho,status,observacao,criado_em FROM documentos ORDER BY id DESC",
+            "SELECT d.id,d.usuario_id,d.nome,d.mime,d.tamanho,d.status,d.observacao,d.criado_em,d.visualizado_em,d.visualizado_por,u.nome AS aluno,u.email AS aluno_email FROM documentos d JOIN usuarios u ON u.id=d.usuario_id ORDER BY d.id DESC",
           )
           .all()
       : db
@@ -1159,18 +1292,21 @@ r.delete("/documentos/:id", autenticar, (req, res) => {
     res.status(500).json({ erro: "Não foi possível excluir o documento." });
   }
 });
+r.patch("/documentos/:id/visualizado", autenticar, admin, (req, res) => {
+ const d=get("documentos",positiveId(req.params.id)); if(!d)return res.sendStatus(404);
+ db.prepare("UPDATE documentos SET visualizado_em=COALESCE(visualizado_em,CURRENT_TIMESTAMP),visualizado_por=COALESCE(visualizado_por,?) WHERE id=?").run(req.usuario.id,d.id);
+ res.json({ok:true,documento:get("documentos",d.id)});
+});
 r.patch("/documentos/:id/status", autenticar, admin, (req, res) => {
   const d = get("documentos", positiveId(req.params.id));
   if (!d) return res.sendStatus(404);
-  if (!allowed(req.body.status, ["pendente", "aprovado", "rejeitado"]))
-    return bad(res);
-  db.prepare("UPDATE documentos SET status=?,observacao=? WHERE id=?").run(
-    req.body.status,
-    clean(req.body.observacao, 1000),
-    d.id,
-  );
+  if (d.status !== "pendente") return res.status(409).json({ erro: "Este documento já foi analisado." });
+  if (!allowed(req.body.status, ["aprovado", "rejeitado"])) return bad(res, "Decisão inválida.");
+  const observacao = clean(req.body.observacao, 1000);
+  if (req.body.status === "rejeitado" && !observacao) return bad(res, "Informe o motivo da rejeição.");
+  db.prepare("UPDATE documentos SET status=?,observacao=? WHERE id=? AND status='pendente'").run(req.body.status, observacao, d.id);
   db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)")
-    .run(d.usuario_id, "Atualização de documento", `O documento "${d.nome}" foi ${req.body.status}. ${clean(req.body.observacao, 500)}`.trim());
+    .run(d.usuario_id, "Atualização de documento", `O documento "${d.nome}" foi ${req.body.status}.${observacao ? " Motivo/observação: " + observacao : ""}`);
   res.json(get("documentos", d.id));
 });
 // Avisos: publicados são públicos; gerenciamento exige autenticação administrativa.
@@ -1243,6 +1379,93 @@ r.delete("/avisos/:id", autenticar, admin, (req, res) => {
   res.status(204).end();
 });
 
+// Destinos e próximo passeio da Temporada de Formatura.
+db.exec(`CREATE TABLE IF NOT EXISTS formatura_destinos (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ tipo TEXT NOT NULL DEFAULT 'destino' CHECK(tipo IN ('destino','proximo')),
+ nome TEXT NOT NULL, endereco TEXT NOT NULL DEFAULT '', descricao TEXT NOT NULL DEFAULT '',
+ imagem_url TEXT NOT NULL DEFAULT '', site_url TEXT NOT NULL DEFAULT '',
+ data_passeio TEXT, publicado INTEGER NOT NULL DEFAULT 1,
+ criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, atualizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);`);
+const destinosIniciais=[
+['destino','Thermas Water Park','Rodovia SP-304, Km 189 - São Pedro - SP','Um dos principais parques aquáticos da região, com diversas atrações para aproveitar um dia completo de diversão.','../landing/images/thermasPark.jpg','https://www.thermas.com.br/'],
+['destino','Sítio Paraíso Verde','Mairiporã - SP','Um espaço cercado pela natureza, ideal para momentos de lazer, descanso e integração entre os alunos.','../landing/images/sitioParaisoVerde.jpg',''],
+['destino','Hopi Hari','Rodovia dos Bandeirantes, Km 72 - Vinhedo - SP','Um dos maiores parques temáticos do Brasil, com atrações, brinquedos e espaços para diversão durante todo o dia.','../landing/images/hopihari.jpg','https://www.hopihari.com.br/'],
+['destino','Sítio Recanto Feliz','Atibaia - SP','Um espaço de lazer e contato com a natureza, pensado para proporcionar um dia agradável de confraternização.','../landing/images/sitioRecantoFeliz.jpg','']
+];
+if(!db.prepare("SELECT COUNT(*) total FROM formatura_destinos").get().total){
+ const ins=db.prepare("INSERT INTO formatura_destinos(tipo,nome,endereco,descricao,imagem_url,site_url) VALUES(?,?,?,?,?,?)");
+ db.transaction(()=>destinosIniciais.forEach(x=>ins.run(...x)))();
+}
+r.get("/formatura/destinos",(_req,res)=>res.json(db.prepare("SELECT * FROM formatura_destinos WHERE publicado=1 ORDER BY CASE tipo WHEN 'proximo' THEN 0 ELSE 1 END,id DESC").all()));
+db.exec(`CREATE TABLE IF NOT EXISTS formatura_interesses (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ destino_id INTEGER NOT NULL REFERENCES formatura_destinos(id),
+ usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+ criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(destino_id,usuario_id)
+);`);
+r.post("/formatura/destinos/:id/interesse",autenticar,(req,res)=>{
+ const id=positiveId(req.params.id),destino=id&&db.prepare("SELECT * FROM formatura_destinos WHERE id=? AND publicado=1 AND tipo='proximo'").get(id);
+ if(!destino)return res.status(404).json({erro:"Próximo passeio não encontrado."});
+ const aluno=db.prepare("SELECT id,nome,nome_preferencia FROM usuarios WHERE id=? AND ativo=1 AND papel='aluno'").get(req.usuario.id);
+ if(!aluno)return res.status(403).json({erro:"Somente alunos podem demonstrar interesse."});
+ try{
+  const info=db.prepare("INSERT INTO formatura_interesses(destino_id,usuario_id) VALUES(?,?)").run(id,aluno.id);
+  notificarAdmins("Interesse em passeio",`${aluno.nome_preferencia||aluno.nome} demonstrou interesse em participar de "${destino.nome}". Consulte a lista de interessados na Temporada de Formatura.`);
+  res.status(201).json({id:info.lastInsertRowid,mensagem:"Seu interesse foi registrado com sucesso."});
+ }catch(err){if(String(err.message).includes("UNIQUE"))return res.status(409).json({erro:"Você já demonstrou interesse neste passeio."});throw err;}
+});
+r.get("/formatura/interesses",autenticar,admin,(req,res)=>{
+ const rows=db.prepare(`SELECT i.id,i.destino_id,i.usuario_id,i.criado_em,d.nome AS passeio,u.nome,u.nome_preferencia,u.email,u.telefone,u.turma,
+ COALESCE(p.exibir_email,0) AS exibir_email,COALESCE(p.exibir_telefone,0) AS exibir_telefone
+ FROM formatura_interesses i JOIN formatura_destinos d ON d.id=i.destino_id JOIN usuarios u ON u.id=i.usuario_id
+ LEFT JOIN preferencias_privacidade p ON p.usuario_id=u.id
+ WHERE d.publicado=1 AND u.ativo=1 ORDER BY i.criado_em DESC,i.id DESC`).all();
+ res.json(rows.map(x=>({...x,nome_exibicao:x.nome_preferencia||x.nome,email:x.exibir_email?x.email:null,telefone:x.exibir_telefone?x.telefone:null})));
+});
+r.get("/formatura/interesses/meus",autenticar,(req,res)=>{
+ res.json(db.prepare("SELECT destino_id FROM formatura_interesses WHERE usuario_id=?").all(req.usuario.id).map(x=>x.destino_id));
+});
+r.get("/formatura/destinos/imagem/:arquivo",(req,res)=>{
+ const arquivo=path.basename(req.params.arquivo);
+ const existe=db.prepare("SELECT 1 FROM formatura_destinos WHERE imagem_url=? AND publicado=1").get("/api/formatura/destinos/imagem/"+arquivo);
+ if(!existe)return res.status(404).end();
+ res.sendFile(path.join(uploadDir,arquivo));
+});
+const validarDestino=body=>{
+ const tipo=body.tipo==="proximo"?"proximo":"destino",nome=clean(body.nome,150),endereco=clean(body.endereco,300),descricao=clean(body.descricao,3000),site=clean(body.site_url,500),data=clean(body.data_passeio,10);
+ if(!nome||!endereco||!descricao||(site&&!/^https?:\/\//i.test(site))||(tipo==="proximo"&&data&&!/^\d{4}-\d{2}-\d{2}$/.test(data)))return null;
+ return {tipo,nome,endereco,descricao,site,data:tipo==="proximo"&&data?data:null};
+};
+r.post("/formatura/destinos",autenticar,admin,(req,res)=>fotoUpload.single("foto")(req,res,err=>{
+ if(err)return bad(res,"Envie uma imagem JPG ou PNG de até 20 MB.");
+ const d=validarDestino(req.body);if(!d)return bad(res,"Confira os campos obrigatórios.");
+ const imagem=req.file?"/api/formatura/destinos/imagem/"+req.file.filename:clean(req.body.imagem_url,500);
+ if(!imagem)return bad(res,"Envie uma foto do local.");
+ const info=db.prepare("INSERT INTO formatura_destinos(tipo,nome,endereco,descricao,imagem_url,site_url,data_passeio) VALUES(?,?,?,?,?,?,?)").run(d.tipo,d.nome,d.endereco,d.descricao,imagem,d.site,d.data);
+ res.status(201).json(get("formatura_destinos",info.lastInsertRowid));
+}));
+r.put("/formatura/destinos/:id",autenticar,admin,(req,res)=>fotoUpload.single("foto")(req,res,err=>{
+ if(err)return bad(res,"Envie uma imagem JPG ou PNG de até 20 MB.");
+ const id=positiveId(req.params.id),old=id&&get("formatura_destinos",id);if(!old||!old.publicado)return res.status(404).json({erro:"Destino não encontrado."});
+ const d=validarDestino(req.body);if(!d)return bad(res,"Confira os campos obrigatórios.");
+ const imagem=req.file?"/api/formatura/destinos/imagem/"+req.file.filename:(clean(req.body.imagem_url,500)||old.imagem_url);
+ db.prepare("UPDATE formatura_destinos SET tipo=?,nome=?,endereco=?,descricao=?,imagem_url=?,site_url=?,data_passeio=?,atualizado_em=CURRENT_TIMESTAMP WHERE id=?").run(d.tipo,d.nome,d.endereco,d.descricao,imagem,d.site,d.data,id);
+ if(req.file&&old.imagem_url.startsWith("/api/formatura/destinos/imagem/")){const f=path.join(uploadDir,path.basename(old.imagem_url));if(fs.existsSync(f))fs.unlinkSync(f);}
+ const atualizado=get("formatura_destinos",id);
+ notificarAlunosAtivos("Passeio atualizado", `O passeio "${old.nome}" foi alterado pela Administração. Confira as informações atualizadas na Temporada de Formatura: "${atualizado.nome}".`);
+ res.json(atualizado);
+}));
+r.delete("/formatura/destinos/:id",autenticar,admin,(req,res)=>{
+ const id=positiveId(req.params.id),old=id&&get("formatura_destinos",id);if(!old)return res.status(404).json({erro:"Destino não encontrado."});
+ db.prepare("UPDATE formatura_destinos SET publicado=0,atualizado_em=CURRENT_TIMESTAMP WHERE id=?").run(id);
+ notificarAlunosAtivos("Passeio removido", `O passeio "${old.nome}" foi excluído pela Administração e não está mais disponível na Temporada de Formatura.`);
+ if(old.imagem_url.startsWith("/api/formatura/destinos/imagem/")){const f=path.join(uploadDir,path.basename(old.imagem_url));if(fs.existsSync(f))fs.unlinkSync(f);}
+ res.status(204).end();
+});
+
 // Conteúdo informativo de formatura.
 r.get("/formatura", (_req, res) => res.json(db.prepare("SELECT * FROM formatura WHERE publicado=1 ORDER BY id DESC").all()));
 r.post("/formatura", autenticar, admin, (req, res) => {
@@ -1256,33 +1479,354 @@ r.delete("/formatura/:id", autenticar, admin, (req, res) => {
   res.status(info.changes ? 204 : 404).end();
 });
 
-// Agendamentos
+// Agendamentos de quadra e empréstimo de jogos.
+const catalogoJogosInicial = [
+  ["Xadrez","Jogo de estratégia para dois participantes."],
+  ["Damas","Jogo clássico de estratégia."],
+  ["Dominó","Conjunto de peças para partidas em grupo."],
+  ["Cartas de UNO","Jogo de cartas de cores e números."],
+  ["Baralho","Baralho tradicional para jogos diversos."],
+  ["Ludo","Jogo de percurso para até quatro participantes."],
+  ["Jogo Imobiliário","Jogo de estratégia, compra e negociação de propriedades."],
+  ["Banco Imobiliário","Jogo de estratégia e negociação."],
+  ["Jogo da Vida","Jogo de percurso e escolhas."],
+  ["Twister","Jogo de equilíbrio e coordenação com tapete colorido."],
+  ["Imagem & Ação","Jogo de desenho e adivinhação em equipes."],
+  ["Detetive","Jogo de investigação e dedução."],
+  ["Cara a Cara","Jogo de perguntas e dedução de personagens."],
+  ["Pula Pirata","Jogo de suspense e coordenação."],
+  ["Cai Não Cai","Jogo de habilidade e equilíbrio."]
+];
+const valoresIniciaisJogos={"Xadrez":[2,3500],"Damas":[2,2500],"Dominó":[3,1800],"Cartas de UNO":[3,2500],"Baralho":[4,1200],"Ludo":[2,3000],"Jogo Imobiliário":[2,4500],"Banco Imobiliário":[2,6500],"Jogo da Vida":[2,5500],"Twister":[1,7500],"Imagem & Ação":[2,5000],"Detetive":[2,4800],"Cara a Cara":[2,4200],"Pula Pirata":[2,3800],"Cai Não Cai":[2,4000]};
+const inserirJogoInicial=db.prepare("INSERT OR IGNORE INTO estoque_jogos(nome,descricao,quantidade_total,quantidade_disponivel,valor_reposicao_centavos) VALUES(?,?,?,?,?)");
+catalogoJogosInicial.forEach(([nome,descricao])=>{const [qtd,valor]=valoresIniciaisJogos[nome]||[1,0];inserirJogoInicial.run(nome,descricao,qtd,qtd,valor);db.prepare("UPDATE estoque_jogos SET quantidade_total=?,quantidade_disponivel=?,valor_reposicao_centavos=? WHERE nome=? AND quantidade_total=1 AND quantidade_disponivel=1 AND valor_reposicao_centavos=0").run(qtd,qtd,valor,nome);});
+// Quantidades iniciais solicitadas para o catálogo demonstrativo; só ajusta itens sem empréstimos ativos.
+db.prepare("UPDATE estoque_jogos SET quantidade_total=10,quantidade_disponivel=10 WHERE nome='Xadrez' AND quantidade_total=quantidade_disponivel").run();
+db.prepare("UPDATE estoque_jogos SET quantidade_total=5,quantidade_disponivel=5 WHERE nome='Cartas de UNO' AND quantidade_total=quantidade_disponivel").run();
+db.prepare("UPDATE estoque_jogos SET quantidade_total=3,quantidade_disponivel=3 WHERE nome='Dominó' AND quantidade_total=quantidade_disponivel").run();
+db.prepare("UPDATE estoque_jogos SET quantidade_total=1,quantidade_disponivel=1 WHERE nome='Jogo da Vida' AND quantidade_total=quantidade_disponivel").run();
+// Os novos itens do catálogo recebem quantidade demonstrativa inicial; o administrador deve ajustar ao inventário físico real.
+
+ // Reforço do estoque demonstrativo: aumenta até as metas sem reduzir unidades
+ // emprestadas e sem somar novamente quando o servidor reiniciar.
+ const metasEstoqueJogos = [
+   ["Xadrez",10],["Damas",6],["Dominó",8],["Cartas de UNO",10],["Baralho",8],
+   ["Ludo",6],["Jogo Imobiliário",5],["Banco Imobiliário",5],["Jogo da Vida",5],
+   ["Twister",4],["Imagem & Ação",5],["Detetive",5],["Cara a Cara",5],
+   ["Pula Pirata",5],["Cai Não Cai",5]
+ ];
+ const completarEstoqueJogo = db.prepare(
+   "UPDATE estoque_jogos SET quantidade_disponivel=quantidade_disponivel+MAX(0,?-quantidade_total), quantidade_total=MAX(quantidade_total,?) WHERE nome=? AND ativo=1"
+ );
+ metasEstoqueJogos.forEach(([nome,meta])=>completarEstoqueJogo.run(meta,meta,nome));
+
+
+r.get("/agendamentos/estoque/relatorio/mais-emprestados", autenticar, admin, (_req,res) => {
+  const rows=db.prepare(`
+    SELECT e.id,e.nome,COALESCE(SUM(aj.quantidade),0) AS unidades_emprestadas,
+      COUNT(DISTINCT a.id) AS vezes_emprestado
+    FROM estoque_jogos e
+    LEFT JOIN agendamento_jogos aj ON aj.jogo_id=e.id
+    LEFT JOIN agendamentos a ON a.id=aj.agendamento_id
+      AND a.recurso='Jogos de Tabuleiro'
+      AND a.status IN ('aprovado','entregue')
+    WHERE e.ativo=1
+    GROUP BY e.id,e.nome
+    ORDER BY unidades_emprestadas DESC,vezes_emprestado DESC,e.nome
+    LIMIT 10
+  `).all();
+  res.json(rows);
+});
+r.get("/agendamentos/estoque", autenticar, (req,res) => {
+  const adminUser=req.usuario.papel==="admin";
+  const sql=adminUser
+    ? "SELECT id,nome,descricao,quantidade_total,quantidade_disponivel,valor_reposicao_centavos,ativo FROM estoque_jogos WHERE ativo=1 ORDER BY nome"
+    : "SELECT id,nome,descricao,quantidade_disponivel,valor_reposicao_centavos FROM estoque_jogos WHERE ativo=1 AND quantidade_disponivel>0 ORDER BY nome";
+  res.json(db.prepare(sql).all());
+});
+r.post("/agendamentos/estoque", autenticar, admin, (req,res) => {
+  const nome=clean(req.body.nome,100), descricao=clean(req.body.descricao,300);
+  const quantidade=Number(req.body.quantidade), valor=Number(req.body.valor_reposicao_centavos||0);
+  if(!nome || !Number.isInteger(quantidade) || quantidade<0 || quantidade>500 || !Number.isInteger(valor) || valor<0) return bad(res,"Informe nome, quantidade e valor de reposição válidos.");
+  const existente=db.prepare("SELECT * FROM estoque_jogos WHERE nome=?").get(nome);
+  if(existente){
+    db.prepare("UPDATE estoque_jogos SET descricao=?,quantidade_total=quantidade_total+?,quantidade_disponivel=quantidade_disponivel+?,valor_reposicao_centavos=?,ativo=1 WHERE id=?")
+      .run(descricao,quantidade,quantidade,valor,existente.id);
+    return res.json(get("estoque_jogos",existente.id));
+  }
+  const info=db.prepare("INSERT INTO estoque_jogos(nome,descricao,quantidade_total,quantidade_disponivel,valor_reposicao_centavos) VALUES(?,?,?,?,?)").run(nome,descricao,quantidade,quantidade,valor);
+  res.status(201).json(get("estoque_jogos",info.lastInsertRowid));
+});
+r.patch("/agendamentos/estoque/:id", autenticar, admin, (req,res) => {
+  const id=positiveId(req.params.id), nome=clean(req.body.nome,100), descricao=clean(req.body.descricao,300), valor=Number(req.body.valor_reposicao_centavos||0);
+  const jogo=db.prepare("SELECT * FROM estoque_jogos WHERE id=? AND ativo=1").get(id);
+  if(!jogo)return res.status(404).json({erro:"Jogo não encontrado."});
+  if(!nome||!Number.isInteger(valor)||valor<0)return bad(res,"Informe nome e valor de reposição válidos.");
+  const duplicado=db.prepare("SELECT id FROM estoque_jogos WHERE nome=? AND id<>?").get(nome,id);
+  if(duplicado)return bad(res,"Já existe um jogo com esse nome.");
+  db.prepare("UPDATE estoque_jogos SET nome=?,descricao=?,valor_reposicao_centavos=? WHERE id=?").run(nome,descricao,valor,id);
+  res.json({ok:true,jogo:get("estoque_jogos",id)});
+});
+r.delete("/agendamentos/estoque/:id", autenticar, admin, (req,res) => {
+  const id=positiveId(req.params.id);
+  const jogo=db.prepare("SELECT * FROM estoque_jogos WHERE id=? AND ativo=1").get(id);
+  if(!jogo)return res.status(404).json({erro:"Jogo não encontrado ou já excluído."});
+  const emprestimosAtivos=db.prepare(`
+    SELECT COUNT(*) AS total FROM agendamento_jogos aj
+    JOIN agendamentos a ON a.id=aj.agendamento_id
+    WHERE aj.jogo_id=? AND a.status IN ('pendente','aprovado')
+      AND a.devolvido_em IS NULL
+  `).get(id).total;
+  if(emprestimosAtivos>0)return res.status(409).json({erro:"Este jogo possui empréstimos pendentes ou em andamento. Aguarde a devolução antes de excluir."});
+  db.prepare("UPDATE estoque_jogos SET ativo=0 WHERE id=?").run(id);
+  res.json({ok:true,mensagem:"Jogo removido do catálogo. O histórico foi preservado."});
+});
+r.post("/agendamentos/estoque/:id/baixa", autenticar, admin, (req,res) => {
+  const id=positiveId(req.params.id), quantidade=Number(req.body.quantidade), motivo=clean(req.body.motivo,30);
+  const jogo=db.prepare("SELECT * FROM estoque_jogos WHERE id=? AND ativo=1").get(id);
+  if(!jogo) return res.status(404).json({erro:"Jogo não encontrado."});
+  if(!Number.isInteger(quantidade)||quantidade<1||quantidade>500||!allowed(motivo,["danificado","perdido"])) return bad(res,"Informe quantidade e motivo válidos.");
+  if(quantidade>jogo.quantidade_disponivel) return res.status(409).json({erro:"A quantidade supera as unidades disponíveis. Confira os empréstimos em andamento."});
+  db.transaction(()=>{
+    db.prepare("UPDATE estoque_jogos SET quantidade_total=quantidade_total-?,quantidade_disponivel=quantidade_disponivel-? WHERE id=?").run(quantidade,quantidade,id);
+    if(jogo.quantidade_total===quantidade) db.prepare("UPDATE estoque_jogos SET ativo=0 WHERE id=?").run(id);
+  })();
+  res.json({ok:true,mensagem:"Baixa registrada: "+motivo+"."});
+});
+r.get("/agendamentos", autenticar, (req,res) => {
+  const adminUser=req.usuario.papel==="admin";
+  const rows=adminUser
+    ? db.prepare(`SELECT a.*,u.nome AS solicitante,
+      CASE WHEN a.recurso='Jogos de Tabuleiro' AND a.status='aprovado' AND a.devolvido_em IS NULL AND date(a.fim)<date('now') THEN 1 ELSE 0 END AS atrasado,
+      CASE WHEN a.recurso='Jogos de Tabuleiro' AND a.status='aprovado' AND a.devolvido_em IS NULL AND date(a.fim)<=date('now','-7 days') THEN 1 ELSE 0 END AS atraso_sete_dias,
+      (SELECT group_concat(e.nome || ' × ' || aj.quantidade, ', ')
+       FROM agendamento_jogos aj JOIN estoque_jogos e ON e.id=aj.jogo_id
+       WHERE aj.agendamento_id=a.id) AS jogos
+      FROM agendamentos a JOIN usuarios u ON u.id=a.usuario_id ORDER BY a.inicio DESC`).all()
+    : db.prepare(`SELECT a.id,a.recurso,a.inicio,a.fim,a.status,a.motivo_cancelamento,a.criado_em,a.retirado_em,a.devolvido_em,a.cobranca_centavos,a.cobranca_motivo,
+      CASE WHEN a.recurso='Jogos de Tabuleiro' AND a.status='aprovado' AND a.devolvido_em IS NULL AND date(a.fim)<date('now') THEN 1 ELSE 0 END AS atrasado,
+      (SELECT group_concat(e.nome || ' × ' || aj.quantidade, ', ') FROM agendamento_jogos aj JOIN estoque_jogos e ON e.id=aj.jogo_id WHERE aj.agendamento_id=a.id) AS jogos
+      FROM agendamentos a WHERE a.usuario_id=? ORDER BY a.inicio DESC`).all(req.usuario.id);
+  res.json(rows);
+});
+r.get("/agendamentos/calendario", autenticar, (req,res) => {
+ const adminUser=req.usuario.papel==="admin";
+ const reservas=db.prepare(`SELECT a.id,a.usuario_id,a.recurso,a.inicio,a.fim,a.status,a.titulo,a.descricao,a.motivo_cancelamento,u.nome AS solicitante,u.email AS email_solicitante
+ FROM agendamentos a JOIN usuarios u ON u.id=a.usuario_id
+ WHERE a.recurso='Quadra' AND a.status IN (${adminUser?"'pendente','aprovado'":"'aprovado'"})
+ AND NOT EXISTS (
+   SELECT 1 FROM agendamentos anterior
+   WHERE anterior.recurso='Quadra' AND anterior.usuario_id=a.usuario_id
+     AND anterior.inicio=a.inicio AND anterior.fim=a.fim
+     AND anterior.status IN ('pendente','aprovado')
+     AND (CASE WHEN anterior.status='pendente' THEN 0 ELSE 1 END)<(CASE WHEN a.status='pendente' THEN 0 ELSE 1 END)
+ )
+ AND a.id=(SELECT MIN(igual.id) FROM agendamentos igual
+   WHERE igual.recurso='Quadra' AND igual.inicio=a.inicio AND igual.fim=a.fim
+     AND igual.status=a.status)
+ ORDER BY a.inicio`).all();
+ const pubs=db.prepare("SELECT id,titulo,descricao,autor_nome,status,'publicacao' AS tipo,'Quadra' AS recurso,titulo AS exibicao,criado_em AS inicio,criado_em AS fim FROM quadra_publicacoes WHERE status='aprovado' AND autorizado_divulgacao=1 ORDER BY criado_em DESC").all().map(p=>({...p,inicio:String(p.inicio).slice(0,10)+'T12:00:00',fim:String(p.inicio).slice(0,10)+'T13:00:00'}));
+ res.json([...reservas,...pubs]);
+});
+r.post("/agendamentos/quadra-publicacoes", autenticar, (req,res) => {
+ const titulo=clean(req.body.titulo,120),descricao=clean(req.body.descricao,1500);
+ if(titulo.length<3||descricao.length<5)return bad(res,"Informe título e descrição válidos.");
+ if(req.body.autorizado_divulgacao!==true)return bad(res,"Autorize a divulgação para todos os alunos.");
+ const u=db.prepare("SELECT nome FROM usuarios WHERE id=?").get(req.usuario.id);
+ const autor=clean(u?.nome||"Aluno",100);
+ const info=db.prepare("INSERT INTO quadra_publicacoes(usuario_id,titulo,descricao,autor_nome,autorizado_divulgacao) VALUES(?,?,?, ?,1)").run(req.usuario.id,titulo,descricao,autor);
+ notificarAdmins("Nova publicação da Quadra",autor+" enviou "+titulo+" para aprovação.");
+ res.status(201).json({ok:true,id:info.lastInsertRowid,mensagem:"Enviado para aprovação da administração."});
+});
+r.get("/agendamentos/quadra-publicacoes/admin", autenticar, admin, (_req,res)=>res.json(db.prepare("SELECT id,titulo,descricao,autor_nome,status,criado_em FROM quadra_publicacoes ORDER BY CASE status WHEN 'pendente' THEN 0 ELSE 1 END,criado_em DESC").all()));
+r.patch("/agendamentos/quadra-publicacoes/:id/status", autenticar, admin, (req,res)=>{
+ const id=positiveId(req.params.id),status=clean(req.body.status,20);
+ if(!allowed(status,["aprovado","rejeitado"]))return bad(res,"Status inválido.");
+ const pub=db.prepare("SELECT * FROM quadra_publicacoes WHERE id=?").get(id);
+ if(!pub)return res.status(404).json({erro:"Publicação não encontrada."});
+ db.prepare("UPDATE quadra_publicacoes SET status=?,aprovado_em=CASE WHEN ?='aprovado' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id=?").run(status,status,id);
+ db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)").run(pub.usuario_id,status==="aprovado"?"Publicação aprovada":"Publicação não aprovada",status==="aprovado"?"Sua publicação da Quadra foi aprovada e está visível para todos.":"Sua publicação da Quadra não foi aprovada.");
+ res.json({ok:true,status});
+});
+function atualizarBloqueioEmprestimos(usuarioId){
+  const atraso=db.prepare(`SELECT MIN(date(a.fim)) AS vencimento
+    FROM agendamentos a WHERE a.usuario_id=? AND a.recurso='Jogos de Tabuleiro'
+    AND a.status='aprovado' AND a.retirado_em IS NOT NULL AND a.devolvido_em IS NULL
+    AND date(a.fim)<=date('now','-7 days')`).get(usuarioId);
+  if(atraso?.vencimento){
+    db.prepare("UPDATE usuarios SET emprestimos_bloqueado_ate=MAX(COALESCE(emprestimos_bloqueado_ate,''),date('now','+30 days')) WHERE id=?").run(usuarioId);
+  }
+  const u=get("usuarios",usuarioId);
+  return u?.emprestimos_bloqueado_ate && u.emprestimos_bloqueado_ate>=new Date().toISOString().slice(0,10) ? u.emprestimos_bloqueado_ate : null;
+}
+r.get("/agendamentos/limites", autenticar, (req,res) => {
+  const usados=db.prepare(`
+    SELECT DISTINCT aj.jogo_id
+    FROM agendamento_jogos aj
+    JOIN agendamentos a ON a.id=aj.agendamento_id
+    WHERE a.usuario_id=? AND a.recurso='Jogos de Tabuleiro'
+      AND a.status='aprovado'
+  `).all(req.usuario.id).map(item=>item.jogo_id);
+  const aberto=db.prepare(`
+    SELECT id FROM agendamentos
+    WHERE usuario_id=? AND recurso='Jogos de Tabuleiro'
+      AND (status='pendente' OR (status='aprovado' AND devolvido_em IS NULL))
+    LIMIT 1
+  `).get(req.usuario.id);
+  res.json({jogosDiferentesUtilizados:usados,emprestimoEmAberto:Boolean(aberto)});
+});
 r.post("/agendamentos", autenticar, (req, res) => {
-  const recurso = clean(req.body.recurso, 120),
-    inicio = clean(req.body.inicio, 40),
-    fim = clean(req.body.fim, 40);
-  if (
-    !allowed(recurso, ["Quadra", "Jogos de Tabuleiro"]) ||
-    !Number.isFinite(Date.parse(inicio)) ||
-    !Number.isFinite(Date.parse(fim)) ||
-    Date.parse(inicio) >= Date.parse(fim) ||
-    Date.parse(inicio) < Date.now()
-  )
-    return bad(res, "Recurso ou período inválido.");
-
-  const ocupado = db
-    .prepare(
-      "SELECT id FROM agendamentos WHERE recurso=? AND status IN ('pendente','aprovado') AND inicio<? AND fim>?",
-    )
-    .get(recurso, fim, inicio);
-  if (ocupado) return res.status(409).json({ erro: "Horário já reservado." });
-
-  const info = db
-    .prepare(
-      "INSERT INTO agendamentos(usuario_id,recurso,inicio,fim) VALUES(?,?,?,?)",
-    )
-    .run(req.usuario.id, recurso, inicio, fim);
-  res.status(201).json(get("agendamentos", info.lastInsertRowid));
+  const recurso=clean(req.body.recurso,120), inicio=clean(req.body.inicio,40), fim=clean(req.body.fim,40);
+  const titulo=clean(req.body.nome,120), descricao=clean(req.body.descricao,1000);
+  const agora=new Date();
+  const inicioFinal=recurso==="Jogos de Tabuleiro"?agora.toISOString().slice(0,19):inicio;
+  const fimFinal=recurso==="Jogos de Tabuleiro"?new Date(agora.getTime()+14*24*60*60*1000).toISOString().slice(0,19):fim;
+  if(!allowed(recurso,["Quadra","Jogos de Tabuleiro"]) || !Number.isFinite(Date.parse(inicioFinal)) || !Number.isFinite(Date.parse(fimFinal)) || Date.parse(inicioFinal)>=Date.parse(fimFinal) || Date.parse(inicioFinal)<Date.now()) return bad(res,"Recurso ou período inválido.");
+  if(recurso==="Quadra"&&(titulo.length<3||descricao.length<5))return bad(res,"Informe nome e descrição da atividade.");
+  if(recurso==="Quadra"&&Date.parse(fimFinal)-Date.parse(inicioFinal)>3*60*60*1000)return bad(res,"A reserva da Quadra pode ter no máximo 3 horas.");
+  const adminUser=req.usuario.papel==="admin";
+  if(!adminUser){
+    const bloqueio=atualizarBloqueioEmprestimos(req.usuario.id);
+    if(bloqueio) return res.status(403).json({erro:"Você está impedido de reservar jogos e quadra até "+bloqueio+" por atraso anterior."});
+  }
+  const ocupado=recurso==="Quadra" ? db.prepare("SELECT id FROM agendamentos WHERE recurso=? AND status IN ('pendente','aprovado') AND inicio<? AND fim>?").get(recurso,fimFinal,inicioFinal) : null;
+  if(ocupado) return res.status(409).json({erro:"Horário já reservado."});
+  const jogos=Array.isArray(req.body.jogos)?req.body.jogos:[];
+  if(recurso==="Jogos de Tabuleiro" && (jogos.length!==1 || Number(jogos[0]?.quantidade)!==1))
+    return bad(res,"Cada empréstimo permite somente 1 jogo por vez.");
+  if(recurso==="Quadra" && jogos.length) return bad(res,"Não envie jogos para uma reserva de quadra.");
+  if(recurso==="Jogos de Tabuleiro" && !adminUser){
+    const aberto=db.prepare(`
+      SELECT id FROM agendamentos
+      WHERE usuario_id=? AND recurso='Jogos de Tabuleiro'
+        AND (status='pendente' OR (status='aprovado' AND devolvido_em IS NULL))
+      LIMIT 1
+    `).get(req.usuario.id);
+    if(aberto) return res.status(409).json({erro:"Você já possui uma solicitação pendente ou um empréstimo em andamento. Devolva o jogo atual e aguarde a análise antes de solicitar outro."});
+    const usados=db.prepare(`
+      SELECT DISTINCT aj.jogo_id
+      FROM agendamento_jogos aj JOIN agendamentos a ON a.id=aj.agendamento_id
+      WHERE a.usuario_id=? AND a.recurso='Jogos de Tabuleiro' AND a.status='aprovado'
+    `).all(req.usuario.id).map(item=>item.jogo_id);
+    const novoId=positiveId(jogos[0]?.jogo_id);
+    if(!usados.includes(novoId) && usados.length>=2)
+      return res.status(403).json({erro:"Você já utilizou seus 2 tipos diferentes de jogos. Pode solicitar novamente um dos jogos que já utilizou."});
+  }
+  const criar=db.transaction(()=>{
+    for(const item of jogos){
+      const jogoId=positiveId(item.jogo_id), quantidade=Number(item.quantidade);
+      if(quantidade!==1) throw new Error("Cada empréstimo permite somente 1 unidade de jogo.");
+      const jogo=db.prepare("SELECT * FROM estoque_jogos WHERE id=? AND ativo=1").get(jogoId);
+      if(!jogo || jogo.quantidade_disponivel<1) throw new Error("Jogo indisponível no estoque: "+(jogo?.nome||"jogo não encontrado")+".");
+    }
+    const status=adminUser?"aprovado":"pendente";
+    const info=db.prepare("INSERT INTO agendamentos(usuario_id,recurso,inicio,fim,status,titulo,descricao) VALUES(?,?,?,?,?,?,?)").run(req.usuario.id,recurso,inicioFinal,fimFinal,status,recurso==="Quadra"?titulo:null,recurso==="Quadra"?descricao:null);
+    for(const item of jogos){
+      const jogoId=positiveId(item.jogo_id), quantidade=Number(item.quantidade);
+      db.prepare("UPDATE estoque_jogos SET quantidade_disponivel=quantidade_disponivel-? WHERE id=?").run(quantidade,jogoId);
+      db.prepare("INSERT INTO agendamento_jogos(agendamento_id,jogo_id,quantidade) VALUES(?,?,?)").run(info.lastInsertRowid,jogoId,quantidade);
+    }
+    return info.lastInsertRowid;
+  });
+  let id;
+  try{id=criar();}catch(error){return res.status(409).json({erro:error.message});}
+  if(!adminUser) {
+    if(recurso==="Jogos de Tabuleiro") {
+      const jogo=db.prepare("SELECT e.nome FROM agendamento_jogos aj JOIN estoque_jogos e ON e.id=aj.jogo_id WHERE aj.agendamento_id=?").get(id);
+      notificarAdmins("Nova solicitação de jogos",`Solicitação #${id}: aluno #${req.usuario.id} pediu ${jogo?.nome||"um jogo"}. Acesse Pedidos > Solicitações de Jogos para aprovar ou recusar.`);
+    } else {
+      notificarAdmins("Nova solicitação de agendamento",`Solicitação #${id} para ${recurso} aguardando autorização.`);
+    }
+  }
+  res.status(201).json(get("agendamentos",id));
+});
+r.patch("/agendamentos/:id/retirada", autenticar, admin, (req,res) => {
+  const ag=get("agendamentos",positiveId(req.params.id));
+  if(!ag || ag.recurso!=="Jogos de Tabuleiro" || ag.status!=="aprovado" || ag.retirado_em || ag.devolvido_em) return res.status(409).json({erro:"Empréstimo não está pronto para retirada."});
+  const outro=db.prepare(`
+    SELECT id FROM agendamentos
+    WHERE usuario_id=? AND recurso='Jogos de Tabuleiro' AND id<>?
+      AND status='aprovado' AND retirado_em IS NOT NULL AND devolvido_em IS NULL
+    LIMIT 1
+  `).get(ag.usuario_id,ag.id);
+  if(outro) return res.status(409).json({erro:"Este aluno já possui outro jogo retirado e ainda não devolvido."});
+  db.prepare("UPDATE agendamentos SET retirado_em=CURRENT_TIMESTAMP, inicio=CURRENT_TIMESTAMP, fim=datetime(CURRENT_TIMESTAMP, '+14 days') WHERE id=?").run(ag.id);
+  res.json(get("agendamentos",ag.id));
+});
+r.patch("/agendamentos/:id/devolucao", autenticar, admin, (req,res) => {
+  const id=positiveId(req.params.id), ag=get("agendamentos",id);
+  if(!ag || ag.recurso!=="Jogos de Tabuleiro" || ag.status!=="aprovado" || !ag.retirado_em || ag.devolvido_em) return res.status(409).json({erro:"Empréstimo precisa estar retirado e ainda não devolvido."});
+  const condicao=req.body.condicao;
+  if(!allowed(condicao,["integro","danificado","perdido"])) return bad(res,"Informe se o jogo foi devolvido íntegro, danificado ou perdido.");
+  const itens=db.prepare("SELECT aj.jogo_id,aj.quantidade,e.valor_reposicao_centavos,e.nome FROM agendamento_jogos aj JOIN estoque_jogos e ON e.id=aj.jogo_id WHERE aj.agendamento_id=?").all(id);
+  const cobranca=condicao==="integro"?0:itens.reduce((s,i)=>s+i.valor_reposicao_centavos*i.quantidade,0);
+  if(condicao!=="integro" && cobranca<=0) return bad(res,"Cadastre o valor de reposição dos jogos antes de registrar perda ou dano.");
+  const tx=db.transaction(()=>{
+    db.prepare("UPDATE agendamentos SET devolvido_em=CURRENT_TIMESTAMP,cobranca_centavos=?,cobranca_motivo=? WHERE id=?").run(cobranca,condicao==="integro"?null:condicao,id);
+    if(condicao==="integro") for(const item of itens) db.prepare("UPDATE estoque_jogos SET quantidade_disponivel=MIN(quantidade_total,quantidade_disponivel+?) WHERE id=?").run(item.quantidade,item.jogo_id);
+  });
+  tx();
+  db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)").run(ag.usuario_id,"Devolução registrada",condicao==="integro"?"Seu empréstimo foi devolvido e o estoque atualizado.": "Foi registrada cobrança de reposição no valor de R$ "+(cobranca/100).toFixed(2).replace(".",",")+".");
+  res.json({ok:true,cobranca_centavos:cobranca,agendamento:get("agendamentos",id)});
+});
+r.patch("/agendamentos/:id", autenticar, admin, (req,res)=>{
+ const id=positiveId(req.params.id),inicio=clean(req.body.inicio,40),fim=clean(req.body.fim,40),ag=get("agendamentos",id);
+ if(!ag||ag.recurso!=="Quadra")return res.status(404).json({erro:"Reserva da Quadra não encontrada."});
+ if(!["pendente","aprovado"].includes(ag.status))return res.status(409).json({erro:"Somente reservas pendentes ou aprovadas podem ser editadas."});
+ if(!Number.isFinite(Date.parse(inicio))||!Number.isFinite(Date.parse(fim))||Date.parse(inicio)>=Date.parse(fim)||Date.parse(inicio)<Date.now())return bad(res,"Informe uma data e horário válidos no futuro.");
+ if(Date.parse(fim)-Date.parse(inicio)>3*60*60*1000)return bad(res,"A reserva da Quadra pode ter no máximo 3 horas.");
+ const titulo=req.body.nome===undefined?ag.titulo:clean(req.body.nome,120);
+ const descricao=req.body.descricao===undefined?ag.descricao:clean(req.body.descricao,1000);
+ if(titulo!==null&&titulo!==undefined&&titulo.length<3)return bad(res,"Informe um nome de atividade válido.");
+ if(descricao!==null&&descricao!==undefined&&descricao.length<5)return bad(res,"Informe uma descrição com pelo menos 5 caracteres.");
+ const conflito=db.prepare("SELECT id FROM agendamentos WHERE recurso='Quadra' AND id<>? AND status IN ('pendente','aprovado') AND inicio<? AND fim>?").get(id,fim,inicio);
+ if(conflito)return res.status(409).json({erro:"O novo horário conflita com outra reserva."});
+ db.prepare("UPDATE agendamentos SET inicio=?,fim=?,titulo=?,descricao=? WHERE id=?").run(inicio,fim,titulo,descricao,id);
+ db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)").run(ag.usuario_id,"Reserva da Quadra alterada","A administração alterou sua reserva para "+inicio.replace("T"," ")+" até "+fim.replace("T"," ")+".");
+ res.json({ok:true,agendamento:get("agendamentos",id)});
+});
+r.patch("/agendamentos/:id/status", autenticar, admin, (req,res) => {
+  const id=positiveId(req.params.id), novo=req.body.status;
+  const motivo=clean(req.body.motivo,500);
+  if(!allowed(novo,["aprovado","rejeitado","cancelado"])) return bad(res,"Status inválido.");
+  const ag=get("agendamentos",id); if(!ag) return res.sendStatus(404);
+  if(novo==="cancelado"){
+    if(ag.recurso!=="Quadra" || ag.status!=="aprovado") return res.status(409).json({erro:"Somente uma reserva de quadra já aprovada pode ser cancelada pela administração."});
+    if(motivo.length<5) return bad(res,"Informe o motivo do cancelamento (mínimo de 5 caracteres).");
+    db.prepare("UPDATE agendamentos SET status='cancelado',motivo_cancelamento=? WHERE id=?").run(motivo,id);
+    db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)").run(ag.usuario_id,"Reserva da Quadra cancelada",`Sua reserva da Quadra #${id} foi cancelada pela administração. Motivo: ${motivo}`);
+    return res.json(get("agendamentos",id));
+  }
+  if(ag.status!=="pendente") return res.status(409).json({erro:"Esta solicitação já foi analisada."});
+  if(ag.recurso==="Jogos de Tabuleiro" && novo==="aprovado"){
+    const outro=db.prepare(`
+      SELECT id FROM agendamentos
+      WHERE usuario_id=? AND recurso='Jogos de Tabuleiro' AND id<>?
+        AND (status='pendente' OR (status='aprovado' AND devolvido_em IS NULL))
+      LIMIT 1
+    `).get(ag.usuario_id,id);
+    if(outro) return res.status(409).json({erro:"O aluno já possui outra solicitação pendente ou empréstimo em andamento."});
+    const usados=db.prepare(`
+      SELECT DISTINCT aj.jogo_id FROM agendamento_jogos aj
+      JOIN agendamentos a ON a.id=aj.agendamento_id
+      WHERE a.usuario_id=? AND a.recurso='Jogos de Tabuleiro' AND a.status='aprovado'
+    `).all(ag.usuario_id).map(item=>item.jogo_id);
+    const solicitado=db.prepare("SELECT jogo_id FROM agendamento_jogos WHERE agendamento_id=?").get(id)?.jogo_id;
+    if(solicitado && !usados.includes(solicitado) && usados.length>=2)
+      return res.status(409).json({erro:"O aluno já atingiu o limite de 2 tipos diferentes de jogos."});
+  }
+  db.transaction(()=>{
+    db.prepare("UPDATE agendamentos SET status=? WHERE id=?").run(novo,id);
+    if(novo==="rejeitado" && ag.recurso==="Jogos de Tabuleiro"){
+      const itens=db.prepare("SELECT jogo_id,quantidade FROM agendamento_jogos WHERE agendamento_id=?").all(id);
+      for(const item of itens) db.prepare("UPDATE estoque_jogos SET quantidade_disponivel=MIN(quantidade_total,quantidade_disponivel+?) WHERE id=?").run(item.quantidade,item.jogo_id);
+    }
+  })();
+  const ehJogo=ag.recurso==="Jogos de Tabuleiro";
+  db.prepare("INSERT INTO notificacoes(usuario_id,titulo,mensagem) VALUES(?,?,?)")
+    .run(ag.usuario_id,ehJogo?(novo==="aprovado"?"Solicitação de jogo aprovada":"Solicitação de jogo recusada"):"Atualização do agendamento",
+      ehJogo?(novo==="aprovado"?`Sua solicitação de jogo #${id} foi aprovada. Aguarde a liberação para retirada pela administração.`:`Sua solicitação de jogo #${id} foi recusada. O estoque foi liberado novamente.`):`Sua solicitação #${id} foi ${novo}.`);
+  res.json(get("agendamentos",id));
 });
 // Ajuda / chamados
 r.post("/chamados", autenticar, (req, res) => {
@@ -1322,5 +1866,5 @@ r.patch("/chamados/:id", autenticar, admin, (req, res) => {
 r.use(require("./senha"));
 
 // ROTA 404
-r.use((_req, res) => res.status(404).json({ erro: "Rota não encontrada." }));
+r.use((req, res) => { console.warn(`[API 404] ${req.method} ${req.originalUrl}`); return res.status(404).json({ erro: "Rota não encontrada.", caminho: req.originalUrl, metodo: req.method }); });
 module.exports = r;

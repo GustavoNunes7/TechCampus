@@ -22,8 +22,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let usuarioSessao = {};
   try { usuarioSessao = JSON.parse(sessionStorage.getItem("techcampus_usuario") || "{}"); } catch {}
-  const papelSessao = String(usuarioSessao.papel || usuarioSessao.role || "").toLowerCase();
-  const isAdminSessao = ["admin", "administrador"].includes(papelSessao);
+  const papelSessao = String(usuarioSessao.papel || usuarioSessao.role || usuarioSessao.funcao || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_\s]+/g,"-");
+  const isAdminSessao = ["admin","administrador","lider","sub-lider","sublider","vice-lider"].includes(papelSessao) || usuarioSessao.admin===true || usuarioSessao.isAdmin===true;
   const adminTools = document.getElementById("avisosAdminFerramentas");
   const addButton = document.getElementById("avisosAdminAdicionar");
   if (isAdminSessao) {
@@ -35,6 +35,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const nomesMesesCurto = ["JAN","FEV","MAR","ABR","MAI","JUN","JUL","AGO","SET","OUT","NOV","DEZ"];
   const categorias = {evento:"Evento",academico:"Acadêmico",reuniao:"Reunião",importante:"Importante"};
   let avisos = [];
+  let reservasQuadra = [];
   let filtroAtual = "todos";
   let currentDate = new Date();
 
@@ -72,6 +73,65 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
     window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+  }
+  function abrirDetalheReserva(reserva) {
+    let modal=document.getElementById("tcReservaCalendarioModal");
+    if(!modal){
+      modal=document.createElement("div");
+      modal.id="tcReservaCalendarioModal";
+      modal.className="modal fade";
+      modal.tabIndex=-1;
+      modal.innerHTML='<div class="modal-dialog modal-dialog-centered"><div class="modal-content bg-dark text-white border border-secondary"><div class="modal-header border-secondary"><h5 class="modal-title">Detalhes da Quadra</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button></div><div class="modal-body"><div id="tcReservaCalendarioInfo"></div><p id="tcReservaCalendarioMsg" class="small mt-3 mb-0" role="status"></p></div><div class="modal-footer border-secondary" id="tcReservaCalendarioAcoes" hidden><button type="button" class="btn btn-outline-secondary" id="tcReservaCancelar">Cancelar publicação</button><button type="button" class="btn btn-danger" id="tcReservaDivulgar">Divulgar</button></div></div></div>';
+      document.body.append(modal);
+    }
+    const info=modal.querySelector("#tcReservaCalendarioInfo");
+    const data=new Date(String(reserva.inicio).replace(" ","T"));
+    const fim=new Date(String(reserva.fim).replace(" ","T"));
+    const status=reserva.status==="aprovado"?"Autorizado":reserva.status==="pendente"?"Aguardando autorização":reserva.status;
+    info.replaceChildren();
+    const linhas=reserva.tipo==="publicacao"?[["Título",reserva.titulo],["Descrição",reserva.descricao],["Publicado por",reserva.autor_nome],["Status","Aprovado pela Administração"]]:[
+      ["Atividade",reserva.titulo||"Reserva da Quadra"],["Descrição",reserva.descricao||"—"],["Aluno",reserva.solicitante||"—"],["E-mail",reserva.email_solicitante||"—"],
+      ["Data",data.toLocaleDateString("pt-BR")],
+      ["Horário",data.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" – "+fim.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})],
+      ["Duração",Math.max(1,Math.round((fim-data)/3600000))+" hora(s)"],["Status",status],...(reserva.motivo_cancelamento?[["Motivo do cancelamento",reserva.motivo_cancelamento]]:[])
+    ];
+    linhas.forEach(([label,value])=>{const p=document.createElement("p");p.className="mb-2";const b=document.createElement("strong");b.textContent=label+": ";p.append(b,document.createTextNode(value||"—"));info.append(p);});
+    const actions=modal.querySelector("#tcReservaCalendarioAcoes");
+    const msg=modal.querySelector("#tcReservaCalendarioMsg");
+    if(msg) msg.textContent="";
+    const papelAtual=String((()=>{try{return JSON.parse(sessionStorage.getItem("techcampus_usuario")||"{}").papel||""}catch{return ""}})()).toLowerCase();
+    const adminAtivo=isAdminSessao || ["admin","administrador","lider","sub-lider","sublider","vice-lider"].includes(papelAtual);
+    const pending=adminAtivo && reserva.tipo!=="publicacao" && reserva.status==="pendente";
+    const approved=adminAtivo && reserva.tipo!=="publicacao" && reserva.status==="aprovado";
+    if(actions){
+      actions.hidden=!(pending||approved);
+      actions.replaceChildren();
+      const addAction=(label,cls,handler)=>{
+        const button=document.createElement("button");button.type="button";button.className="btn "+cls;button.textContent=label;button.addEventListener("click",handler);actions.append(button);
+      };
+      const run=async(fn)=>{
+        [...actions.querySelectorAll("button")].forEach(b=>b.disabled=true);
+        try{await fn();window.bootstrap?.Modal.getOrCreateInstance(modal).hide();await carregarAvisosCalendario();}
+        catch(error){if(msg)msg.textContent=error.message||"Não foi possível concluir.";[...actions.querySelectorAll("button")].forEach(b=>b.disabled=false);}
+      };
+      if(pending){
+        addAction("Autorizar","btn-success",()=>run(()=>fetch("/api/agendamentos/"+reserva.id+"/status",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(sessionStorage.getItem("techcampus_token")||"")},body:JSON.stringify({status:"aprovado"})}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.erro||"Falha ao autorizar.");})));
+        addAction("Recusar","btn-outline-danger",()=>{if(confirm("Recusar esta solicitação de reserva?"))run(()=>fetch("/api/agendamentos/"+reserva.id+"/status",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(sessionStorage.getItem("techcampus_token")||"")},body:JSON.stringify({status:"rejeitado"})}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.erro||"Falha ao recusar.");}));});
+      }
+      if(approved){
+        addAction("Editar reserva","btn-outline-info",()=>{
+          let editor=document.getElementById("tcEditarReservaModal");
+          if(!editor){editor=document.createElement("div");editor.id="tcEditarReservaModal";editor.className="modal fade";editor.tabIndex=-1;editor.innerHTML='<div class="modal-dialog modal-dialog-centered"><div class="modal-content bg-dark text-white border border-secondary"><div class="modal-header border-secondary"><h5 class="modal-title">Editar reserva da Quadra</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><form id="tcEditarReservaForm"><div class="modal-body"><label class="form-label" for="tcEditarNome">Nome da atividade</label><input class="form-control bg-dark text-white border-secondary mb-3" id="tcEditarNome" maxlength="120" required><label class="form-label" for="tcEditarDescricao">Descrição</label><textarea class="form-control bg-dark text-white border-secondary mb-3" id="tcEditarDescricao" rows="2" maxlength="1000" required></textarea><label class="form-label" for="tcEditarData">Data</label><input class="form-control bg-dark text-white border-secondary mb-3" type="date" id="tcEditarData" required><label class="form-label" for="tcEditarHora">Horário de início</label><input class="form-control bg-dark text-white border-secondary mb-3" type="time" id="tcEditarHora" required><label class="form-label" for="tcEditarDuracao">Duração (máximo 3 horas)</label><select class="form-select bg-dark text-white border-secondary" id="tcEditarDuracao"><option value="1">1 hora</option><option value="2">2 horas</option><option value="3">3 horas</option></select><p class="small text-danger mt-2 mb-0" id="tcEditarReservaMsg"></p></div><div class="modal-footer border-secondary"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-danger" type="submit">Salvar alterações</button></div></form></div></div>';document.body.append(editor);}
+          const inicioAtual=new Date(String(reserva.inicio).replace(" ","T"));document.getElementById("tcEditarNome").value=reserva.titulo||"";document.getElementById("tcEditarDescricao").value=reserva.descricao||"";document.getElementById("tcEditarData").value=String(reserva.inicio).slice(0,10);document.getElementById("tcEditarHora").value=String(reserva.inicio).slice(11,16);document.getElementById("tcEditarDuracao").value=String(Math.min(3,Math.max(1,Math.round((new Date(reserva.fim)-inicioAtual)/3600000))));
+          const formEdit=document.getElementById("tcEditarReservaForm");formEdit.onsubmit=async ev=>{ev.preventDefault();const d=document.getElementById("tcEditarData").value,h=document.getElementById("tcEditarHora").value,horas=Number(document.getElementById("tcEditarDuracao").value),start=d+"T"+h+":00",endDate=new Date(start);endDate.setHours(endDate.getHours()+horas);const pad=n=>String(n).padStart(2,"0"),end=endDate.getFullYear()+"-"+pad(endDate.getMonth()+1)+"-"+pad(endDate.getDate())+"T"+pad(endDate.getHours())+":"+pad(endDate.getMinutes())+":00";try{const response=await fetch("/api/agendamentos/"+reserva.id,{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(sessionStorage.getItem("techcampus_token")||"")},body:JSON.stringify({inicio:start,fim:end,nome:document.getElementById("tcEditarNome").value.trim(),descricao:document.getElementById("tcEditarDescricao").value.trim()})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.erro||"Falha ao editar.");window.bootstrap.Modal.getInstance(editor)?.hide();window.bootstrap.Modal.getInstance(modal)?.hide();await carregarAvisosCalendario();}catch(error){document.getElementById("tcEditarReservaMsg").textContent=error.message;}};
+          window.bootstrap.Modal.getOrCreateInstance(editor).show();
+        });
+        addAction("Cancelar reserva","btn-outline-danger",()=>{
+          let cancel=document.getElementById("tcCancelarReservaModal");if(!cancel){cancel=document.createElement("div");cancel.id="tcCancelarReservaModal";cancel.className="modal fade";cancel.tabIndex=-1;cancel.innerHTML='<div class="modal-dialog modal-dialog-centered"><div class="modal-content bg-dark text-white border border-secondary"><div class="modal-header border-secondary"><h5 class="modal-title">Cancelar reserva</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><form id="tcCancelarReservaForm"><div class="modal-body"><label class="form-label" for="tcMotivoCancelamento">Motivo do cancelamento</label><textarea id="tcMotivoCancelamento" class="form-control bg-dark text-white border-secondary" rows="3" minlength="5" required placeholder="Descreva o motivo"></textarea><p id="tcCancelarReservaMsg" class="small text-danger mt-2 mb-0"></p></div><div class="modal-footer border-secondary"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Voltar</button><button type="submit" class="btn btn-danger">Confirmar cancelamento</button></div></form></div></div>';document.body.append(cancel);}const cf=document.getElementById("tcCancelarReservaForm");cf.onsubmit=async ev=>{ev.preventDefault();const motivo=document.getElementById("tcMotivoCancelamento").value.trim();try{const response=await fetch("/api/agendamentos/"+reserva.id+"/status",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(sessionStorage.getItem("techcampus_token")||"")},body:JSON.stringify({status:"cancelado",motivo})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.erro||"Falha ao cancelar.");window.bootstrap.Modal.getInstance(cancel)?.hide();window.bootstrap.Modal.getInstance(modal)?.hide();await carregarAvisosCalendario();}catch(error){document.getElementById("tcCancelarReservaMsg").textContent=error.message;}};window.bootstrap.Modal.getOrCreateInstance(cancel).show();
+        });
+      }
+    }
+    window.bootstrap?.Modal.getOrCreateInstance(modal).show();
   }
   function renderAgenda() {
     if (!agendaContainer) return;
@@ -113,8 +173,33 @@ document.addEventListener("DOMContentLoaded", async () => {
       event.addEventListener("click",(e)=>{e.stopPropagation();abrirAviso(aviso);});
       events.append(event);
     });
+    const reservasDoDia=reservasQuadra
+      .filter(r=>String(r.inicio||"").slice(0,10)===dateString)
+      .filter(r=>r.tipo==="publicacao" || ["pendente","aprovado"].includes(r.status));
+    // Uma reserva por faixa de horário: se houver registros duplicados, prioriza a pendente.
+    const reservasUnicas=new Map();
+    reservasDoDia.forEach(r=>{
+      const chave=r.tipo==="publicacao"?"pub:"+r.id:String(r.inicio).slice(0,16)+"|"+String(r.fim).slice(0,16);
+      const anterior=reservasUnicas.get(chave);
+      if(!anterior || (anterior.status!=="pendente" && r.status==="pendente")) reservasUnicas.set(chave,r);
+    });
+    reservasUnicas.forEach(reserva=>{
+      const event=document.createElement("button");
+      event.type="button";
+      const pendente=reserva.tipo!=="publicacao" && reserva.status==="pendente";
+      event.className="calendar-event tc-reserva-quadra"+(pendente?" tc-reserva-pendente":"");
+      const pessoa=reserva.solicitante||"Aluno não identificado";
+      event.title=reserva.tipo==="publicacao"?"Jogo na Quadra: "+(reserva.titulo||""):((reserva.titulo||"Reserva da Quadra")+" · "+pessoa+" · "+(pendente?"Aguardando autorização":"Autorizada"));
+      const label=document.createElement("span");
+      label.className="calendar-event-title";
+      label.textContent=reserva.tipo==="publicacao"?"Jogo: "+(reserva.titulo||"Publicação"):((isAdminSessao&&reserva.status==="pendente"?"Pendente · ":"")+ (reserva.titulo||"Reserva da Quadra"));
+      event.append(label);
+      event.addEventListener("click",e=>{e.stopPropagation();abrirDetalheReserva(reserva);});
+      events.append(event);
+    });
     element.append(events);
-    if(avisosVisiveis.length){element.classList.add("has-events");element.tabIndex=0;element.setAttribute("role","button");element.setAttribute("aria-label",avisosVisiveis.length+" aviso(s) em "+formatarData(dateString));element.addEventListener("click",()=>abrirAviso(avisosVisiveis[0]));element.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();abrirAviso(avisosVisiveis[0]);}});}
+    const temReserva=reservasQuadra.some(r=>String(r.inicio||"").slice(0,10)===dateString);
+    if(avisosVisiveis.length||temReserva){element.classList.add("has-events");element.tabIndex=0;element.setAttribute("role","button");element.setAttribute("aria-label",(avisosVisiveis.length+" aviso(s), "+(temReserva?"reserva de quadra":"sem reserva de quadra")+" em "+formatarData(dateString)));if(avisosVisiveis.length){element.addEventListener("click",()=>abrirAviso(avisosVisiveis[0]));element.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();abrirAviso(avisosVisiveis[0]);}});}}
     return element;
   }
   function renderCalendar(){
@@ -128,7 +213,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     filtroAtual = filtro || "todos";
     document.querySelectorAll(".avisos-filter").forEach(btn=>{const ativo=btn.dataset.filter===filtro;btn.classList.toggle("active",ativo);btn.classList.toggle("btn-danger",ativo);btn.classList.toggle("btn-outline-secondary",!ativo);});
     document.querySelectorAll("#agendaAvisos .agenda-item").forEach(item=>{item.style.display=filtroAtual==="todos"||item.dataset.category===filtroAtual?"flex":"none";});
-    document.querySelectorAll("#calendarDays .calendar-day").forEach(day=>{const events=[...day.querySelectorAll(".calendar-event")];events.forEach(event=>{event.style.display=filtroAtual==="todos"||event.classList.contains(filtroAtual)?"":"none";});const visible=events.some(event=>event.style.display!=="none");day.classList.toggle("has-events",visible);});
+    document.querySelectorAll("#calendarDays .calendar-day").forEach(day=>{const events=[...day.querySelectorAll(".calendar-event")];events.forEach(event=>{event.style.display=event.classList.contains("tc-reserva-quadra")||filtroAtual==="todos"||event.classList.contains(filtroAtual)?"":"none";});const visible=events.some(event=>event.style.display!=="none");day.classList.toggle("has-events",visible);});
     if(agendaEmpty){const visiveis=[...document.querySelectorAll("#agendaAvisos .agenda-item")].some(item=>item.style.display!=="none");agendaEmpty.classList.toggle("d-none",visiveis);}
   }
   document.querySelectorAll(".avisos-filter").forEach(button=>button.addEventListener("click",()=>aplicarFiltro(button.dataset.filter||"todos")));
@@ -141,7 +226,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       const data = await response.json().catch(() => []);
       if (!response.ok) throw new Error("A API de avisos respondeu HTTP " + response.status + ". Reinicie o servidor com a versão atual do projeto.");
       if (!Array.isArray(data)) throw new Error("A API de avisos retornou um formato inesperado.");
-      avisos = data
+      const token=sessionStorage.getItem("techcampus_token")||"";
+      try {
+        const reservasResponse=await fetch("/api/agendamentos/calendario",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+        reservasQuadra=reservasResponse.ok?await reservasResponse.json():[];
+      } catch { reservasQuadra=[]; }
+      const avisosUnicos = new Map();
+      data
         .filter(a => Number(a.publicado ?? 1) === 1)
         .map(a => ({
           id: Number(a.id),
@@ -153,7 +244,25 @@ document.addEventListener("DOMContentLoaded", async () => {
           descricao: String(a.conteudo || ""),
           ocorrido: Number(a.ocorrido || 0)
         }))
-        .filter(a => /^\d{4}-\d{2}-\d{2}$/.test(a.data));
+        .filter(a => /^\d{4}-\d{2}-\d{2}$/.test(a.data))
+        // Reservas/publicações da Quadra já são exibidas diretamente no calendário.
+        // Evita repetir o mesmo acontecimento quando também existe um aviso manual
+        // relacionado à Quadra na tabela de avisos.
+        .filter(a => {
+          const textoAviso = [a.titulo, a.local, a.descricao].join(" ").toLocaleLowerCase("pt-BR");
+          const mencionaQuadra = /quadra/i.test(textoAviso);
+          const existeItemQuadraNoDia = reservasQuadra.some(r =>
+            String(r.inicio || "").slice(0, 10) === a.data
+          );
+          return !(mencionaQuadra && existeItemQuadraNoDia);
+        })
+        .forEach(a => {
+          // Um mesmo aviso não deve aparecer duas vezes no mesmo dia
+          // apenas porque foi cadastrado com locais/descrições diferentes.
+          const chave = [a.titulo, a.data].map(v=>String(v||"").trim().toLocaleLowerCase("pt-BR")).join("|");
+          if (!avisosUnicos.has(chave)) avisosUnicos.set(chave,a);
+        });
+      avisos = [...avisosUnicos.values()];
       if (dataAlvo && /^\d{4}-\d{2}-\d{2}$/.test(dataAlvo)) {
         const [ano, mes] = dataAlvo.split("-").map(Number);
         currentDate = new Date(ano, mes - 1, 1);
@@ -172,7 +281,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderAgenda();
     aplicarFiltro(filtroAtual);
   }
-  // Botão explícito de atualização para evitar depender de cache ou navegação.
   const refreshButton = document.createElement("button");
   refreshButton.type = "button";
   refreshButton.className = "btn btn-outline-secondary btn-sm ms-2";

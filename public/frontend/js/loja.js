@@ -1500,24 +1500,63 @@
         </div>
         <ul class="nav nav-pills mb-3 gap-2">
           <li class="nav-item"><button type="button" class="nav-link active" id="tabGProd">Produtos</button></li>
+          <li class="nav-item"><button type="button" class="nav-link" id="tabGJogos">Jogos</button></li>
           <li class="nav-item"><button type="button" class="nav-link" id="tabGPed">Pedidos</button></li>
           <li class="nav-item"><button type="button" class="nav-link" id="tabGTok">Tokens IoT</button></li>
           <li class="nav-item"><button type="button" class="nav-link" id="tabGAvisos">Avisos</button></li>
           <li class="nav-item"><button type="button" class="nav-link" id="tabGFin">Financeiro + Estoque</button></li>
         </ul>
         <div id="gProdutos">
+          <section id="gProdutosLista">
           <div class="d-flex flex-wrap gap-2 mb-3">
             <input id="gBusca" class="form-control bg-dark text-white border-secondary" style="max-width:320px" placeholder="Buscar produto ou categoria">
             <button type="button" class="btn btn-outline-light" id="gAtualizarProdutos"><i class="bi bi-arrow-clockwise me-1"></i>Atualizar produtos</button>
             <button type="button" class="btn btn-danger ms-auto" id="gNovo"><i class="bi bi-plus-lg me-1"></i>Novo produto</button>
           </div>
           <div id="gProdTabela"></div>
+          </section>
+        </div>
+        <div id="gJogos" hidden>
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div><h3 class="fw-bold mb-1"><i class="bi bi-controller text-danger me-2"></i>Gerenciamento de Jogos</h3><p class="small text-secondary mb-0">Controle o catálogo, os empréstimos, as aprovações e os prazos de devolução.</p></div>
+            <div class="d-flex gap-2"><button type="button" class="btn btn-danger" id="gJogoNovo"><i class="bi bi-plus-lg me-1"></i>Adicionar jogo</button><button type="button" class="btn btn-outline-light btn-sm" id="gJogosAtualizar"><i class="bi bi-arrow-clockwise me-1"></i>Atualizar painel</button></div>
+          </div>
+          <div class="row g-3 mb-4">
+            <div class="col-6 col-xl-3"><div class="border border-secondary rounded-3 p-3 h-100"><div class="small text-secondary">Tipos cadastrados</div><strong class="fs-2" id="gJogosKpiTipos">—</strong></div></div>
+            <div class="col-6 col-xl-3"><div class="border border-secondary rounded-3 p-3 h-100"><div class="small text-secondary">Unidades no estoque</div><strong class="fs-2" id="gJogosKpiTotal">—</strong></div></div>
+            <div class="col-6 col-xl-3"><div class="border border-secondary rounded-3 p-3 h-100"><div class="small text-secondary">Em empréstimo</div><strong class="fs-2" id="gJogosKpiAtivos">—</strong></div></div>
+            <div class="col-6 col-xl-3"><div class="border border-secondary rounded-3 p-3 h-100"><div class="small text-secondary">Aguardando aprovação</div><strong class="fs-2" id="gJogosKpiPendentes">—</strong></div></div>
+          </div>
+          <section class="border border-secondary rounded-3 p-3 mb-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><h5 class="fw-bold mb-1">Solicitações e empréstimos</h5><p class="small text-secondary mb-0">Aprove ou recuse pedidos e acompanhe quanto tempo cada jogo está com o aluno.</p></div><input id="gJogosEmprestimosBusca" type="search" class="form-control bg-dark text-white border-secondary" style="max-width:280px" placeholder="Pesquisar aluno ou jogo"></div>
+            <div id="gJogosEmprestimosTabela"><p class="small text-secondary">Carregando empréstimos...</p></div>
+          </section>
+          <section class="border border-secondary rounded-3 p-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><h5 class="fw-bold mb-1">Catálogo e estoque de jogos</h5><p class="small text-secondary mb-0">Consulte quantidade total, disponível e comprometida em empréstimos.</p></div><input id="gJogosBusca" type="search" class="form-control bg-dark text-white border-secondary" style="max-width:280px" placeholder="Pesquisar jogos"></div>
+            <div id="gJogosCatalogoTabela"></div>
+          </section>
         </div>
         <div id="gTokens" hidden>
           <div class="d-flex flex-wrap gap-2 mb-3">
-            <p class="text-secondary small mb-0 me-auto">Consulte os tokens de retirada e o estado de cada pedido.</p>
-            <button type="button" class="btn btn-outline-light" id="gAtualizarTokens"><i class="bi bi-arrow-clockwise me-1"></i>Atualizar tokens</button>
+            <input id="gTokenBusca" type="search" class="form-control bg-dark text-white border-secondary" style="max-width:320px" placeholder="Pesquisar aluno ou e-mail">
+            <select id="gTokenStatusPedido" class="form-select bg-dark text-white border-secondary" style="max-width:210px" aria-label="Filtrar por status do pedido">
+              <option value="">Todos os status do pedido</option>
+              <option value="pendente">Pendente</option>
+              <option value="aprovado">Aprovado</option>
+              <option value="entregue">Entregue</option>
+              <option value="rejeitado">Rejeitado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+            <select id="gTokenStatusEstado" class="form-select bg-dark text-white border-secondary" style="max-width:190px" aria-label="Filtrar por estado do token">
+              <option value="">Todos os tokens</option>
+              <option value="ativo">Ativo</option>
+              <option value="utilizado">Utilizado</option>
+              <option value="expirado">Expirado</option>
+            </select>
+            <button type="button" class="btn btn-outline-secondary" id="gTokenLimpar">Limpar filtros</button>
+            <button type="button" class="btn btn-outline-light ms-auto" id="gAtualizarTokens"><i class="bi bi-arrow-clockwise me-1"></i>Atualizar tokens</button>
           </div>
+          <p id="gTokenContagem" class="small text-secondary mb-2" aria-live="polite"></p>
           <div id="gTokensTabela"></div>
         </div>
         <div id="gAvisos" hidden>
@@ -1642,6 +1681,7 @@
             <div class="col-12 col-sm-6 col-xl-3"><div class="tc-card tc-kpi" style="--tc-tint:#fff0f0"><div class="tc-kpi-label"><i class="bi bi-arrow-down-right me-1 text-danger"></i>Despesas</div><div class="tc-kpi-value text-danger" id="gFinDespesas">R$ 0,00</div><div class="tc-kpi-note">Despesas registradas no mês</div></div></div>
             <div class="col-12 col-sm-6 col-xl-3"><div class="tc-card tc-kpi" style="--tc-tint:#eaf3ff"><div class="tc-kpi-label"><i class="bi bi-wallet2 me-1 text-primary"></i>Resultado estimado</div><div class="tc-kpi-value" id="gFinResultado">R$ 0,00</div><div class="tc-kpi-note">Receitas menos despesas</div></div></div>
             <div class="col-12 col-sm-6 col-xl-3"><div class="tc-card tc-kpi" style="--tc-tint:#f2edff"><div class="tc-kpi-label"><i class="bi bi-box-seam me-1" style="color:#8065d8"></i>Unidades em estoque</div><div class="tc-kpi-value" id="gFinUnidades">0</div><div class="tc-kpi-note"><span id="gFinEstoqueBaixo">0</span> produtos com estoque baixo</div></div></div>
+            <div class="col-12 col-sm-6 col-xl-3"><div class="tc-card tc-kpi" style="--tc-tint:#e2fbf4"><div class="tc-kpi-label"><i class="bi bi-wallet2 me-1 text-success"></i>Saldo disponível estimado</div><div class="tc-kpi-value text-success" id="gFinSaldoDisponivel">R$ 0,00</div><div class="tc-kpi-note">Saldo inicial demonstrativo + receitas confirmadas − despesas</div></div></div>
           </div>
           <div class="row g-3 mb-3">
             <div class="col-12 col-xl-7"><div class="tc-card">
@@ -1655,6 +1695,18 @@
             </div></div>
           </div>
           <div class="row g-3 mb-3">
+            <div class="col-12"><div class="tc-card">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3"><div><h5 class="tc-section-title"><i class="bi bi-controller me-1"></i>Compra de jogos</h5><div class="tc-panel-note">A compra desconta do saldo disponível e aumenta o estoque de jogos automaticamente.</div></div><span class="badge text-bg-success">Integrado ao financeiro</span></div>
+              <form id="gEstoqueCompraJogo" class="row g-3">
+                <div class="col-12 col-md-4"><label class="form-label small fw-semibold" for="gEstoqueJogoNome">Jogo</label><select id="gEstoqueJogoNome" class="form-select tc-fin-field" required></select></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="gEstoqueJogoQtd">Quantidade</label><input id="gEstoqueJogoQtd" type="number" min="1" max="500" step="1" class="form-control tc-fin-field" required></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="gEstoqueJogoCusto">Custo unitário (R$)</label><input id="gEstoqueJogoCusto" type="number" min="0.01" step="0.01" class="form-control tc-fin-field" required></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="gEstoqueJogoData">Data da compra</label><input id="gEstoqueJogoData" type="date" class="form-control tc-fin-field" required></div>
+                <div class="col-6 col-md-2 d-flex align-items-end"><button class="btn tc-fin-btn w-100" type="submit"><i class="bi bi-cart-plus me-1"></i>Comprar jogos</button></div>
+                <div class="col-12"><label class="form-label small fw-semibold" for="gEstoqueJogoObs">Fornecedor / observação</label><input id="gEstoqueJogoObs" maxlength="180" class="form-control tc-fin-field" placeholder="Opcional"></div>
+              </form>
+              <div id="gEstoqueJogoMsg" class="small mt-3" role="status"></div>
+            </div></div>
             <div class="col-12 col-xl-7"><div class="tc-card">
               <div class="mb-3"><h5 class="tc-section-title">Entrada de mercadorias</h5><div class="tc-panel-note">Registre compras e atualize o saldo do estoque automaticamente.</div></div>
               <form id="gEstoqueCompra" class="row g-3">
@@ -1748,20 +1800,117 @@
     </div>`;
     document.body.append(m.firstElementChild);
     modalProdAdmin = new bootstrap.Modal($("modalProdAdmin"));
+    const jogoModalWrap=h("div");
+    jogoModalWrap.innerHTML=`
+      <div class="modal fade" id="modalJogoAdmin" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content bg-dark text-white border-secondary">
+          <div class="modal-header border-secondary"><h5 class="modal-title">Editar jogo</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+          <div class="modal-body">
+            <label class="form-label small" for="gJogoEditarNome">Nome do jogo</label>
+            <input id="gJogoEditarNome" class="form-control bg-dark text-white border-secondary mb-3" maxlength="100" required>
+            <label class="form-label small" for="gJogoEditarCategoria">Categoria</label>
+            <input id="gJogoEditarCategoria" class="form-control bg-dark text-white border-secondary mb-3" readonly>
+            <label class="form-label small" for="gJogoEditarDescricao">Descrição</label>
+            <textarea id="gJogoEditarDescricao" rows="3" maxlength="300" class="form-control bg-dark text-white border-secondary mb-3"></textarea>
+            <div class="row g-2">
+              <div class="col"><label class="form-label small" for="gJogoEditarValor">Valor de reposição (R$)</label><input id="gJogoEditarValor" type="number" min="0" step="0.01" class="form-control bg-dark text-white border-secondary"></div>
+              <div class="col"><label class="form-label small" for="gJogoEditarEstoque">Estoque total</label><input id="gJogoEditarEstoque" class="form-control bg-dark text-white border-secondary" readonly></div>
+              <div class="col"><label class="form-label small" for="gJogoEditarDisponivel">Disponíveis</label><input id="gJogoEditarDisponivel" class="form-control bg-dark text-white border-secondary" readonly></div>
+            </div>
+            <div class="small text-secondary mt-2">Para aumentar o estoque, use Estoque + Financeiro. Os números acima são somente consulta.</div>
+            <div id="gJogoEditarMsg" role="alert" class="small mt-2"></div>
+          </div>
+          <div class="modal-footer border-secondary">
+            <button type="button" class="btn btn-outline-danger me-auto" id="gJogoExcluir">Excluir jogo</button>
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-danger" id="gJogoSalvar">Salvar alterações</button>
+          </div>
+        </div></div>
+      </div>`;
+    document.body.append(jogoModalWrap.firstElementChild);
+    modalJogoAdmin=new bootstrap.Modal($("modalJogoAdmin"));
+    const novoJogoWrap=h("div");
+    novoJogoWrap.innerHTML=`
+      <div class="modal fade" id="modalNovoJogoAdmin" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content bg-dark text-white border-secondary">
+          <div class="modal-header border-secondary"><h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Cadastrar novo jogo</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+          <form id="gNovoJogoForm">
+            <div class="modal-body">
+              <p class="small text-secondary">Cadastre o jogo no catálogo. A compra de unidades e a saída do dinheiro são feitas em Estoque + Financeiro.</p>
+              <label class="form-label small" for="gNovoJogoNome">Nome do jogo</label><input id="gNovoJogoNome" class="form-control bg-dark text-white border-secondary mb-3" maxlength="100" required>
+              <label class="form-label small" for="gNovoJogoDescricao">Descrição</label><textarea id="gNovoJogoDescricao" class="form-control bg-dark text-white border-secondary mb-3" rows="2" maxlength="300"></textarea>
+              <label class="form-label small" for="gNovoJogoReposicao">Valor de reposição estimado (R$)</label><input id="gNovoJogoReposicao" type="number" min="0" step="0.01" value="0" class="form-control bg-dark text-white border-secondary">
+              <div class="small text-secondary mt-2">O jogo será cadastrado com 0 unidades até que uma compra seja registrada.</div>
+              <div id="gNovoJogoMsg" class="small mt-2" role="status"></div>
+            </div>
+            <div class="modal-footer border-secondary"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-danger">Cadastrar jogo</button></div>
+          </form>
+        </div></div>
+      </div>`;
+    document.body.append(novoJogoWrap.firstElementChild);
+    const modalNovoJogo=new bootstrap.Modal($("modalNovoJogoAdmin"));
+    $("gJogoNovo").addEventListener("click",()=>{$("gNovoJogoForm").reset();$("gNovoJogoReposicao").value="0";$("gNovoJogoMsg").textContent="";modalNovoJogo.show();});
+    $("gNovoJogoForm").addEventListener("submit",async ev=>{
+      ev.preventDefault();const btn=ev.currentTarget.querySelector('[type="submit"]');btn.disabled=true;
+      try{
+        const nome=$("gNovoJogoNome").value.trim(),descricao=$("gNovoJogoDescricao").value.trim(),valor=Math.round(Number($("gNovoJogoReposicao").value||0)*100);
+        if(!nome||!Number.isSafeInteger(valor)||valor<0)throw Error("Confira o nome e o valor de reposição.");
+        await api("/agendamentos/estoque",{method:"POST",body:JSON.stringify({nome,descricao,quantidade:0,valor_reposicao_centavos:valor})});
+        modalNovoJogo.hide();await carregarGerenciamentoJogos();
+      }catch(e){$("gNovoJogoMsg").textContent=e.message||"Não foi possível cadastrar o jogo.";}
+      finally{btn.disabled=false;}
+    });
+    $("gJogoSalvar").addEventListener("click",async()=>{
+      if(!jogoEmEdicao)return;
+      const btn=$("gJogoSalvar");btn.disabled=true;$("gJogoEditarMsg").textContent="Salvando alterações...";
+      try{
+        const nome=$("gJogoEditarNome").value.trim(),descricao=$("gJogoEditarDescricao").value.trim();
+        const valor=Math.round(Number($("gJogoEditarValor").value)*100);
+        if(!nome||!Number.isSafeInteger(valor)||valor<0)throw Error("Confira o nome e o valor de reposição.");
+        await api("/agendamentos/estoque/"+jogoEmEdicao.id,{method:"PATCH",body:JSON.stringify({nome,descricao,valor_reposicao_centavos:valor})});
+        modalJogoAdmin.hide();await carregarCatalogoJogos();
+      }catch(e){$("gJogoEditarMsg").textContent=e.message||"Não foi possível salvar.";}
+      finally{btn.disabled=false;}
+    });
+    $("gJogoExcluir").addEventListener("click",async()=>{
+      if(!jogoEmEdicao)return;
+      const btn=$("gJogoExcluir");btn.disabled=true;$("gJogoEditarMsg").textContent="Excluindo jogo...";
+      try{
+        await api("/agendamentos/estoque/"+jogoEmEdicao.id,{method:"DELETE"});
+        modalJogoAdmin.hide();await Promise.all([carregarCatalogoJogos(),carregarEstoqueJogos(),carregarFinanceiroAdmin()]);
+      }catch(e){$("gJogoEditarMsg").textContent=e.message||"Não foi possível excluir o jogo.";}
+      finally{btn.disabled=false;}
+    });
 
     $("tabGProd").onclick = () => aba("prod");
+    $("tabGJogos").onclick = () => aba("jogos");
     $("tabGPed").onclick = () => aba("ped");
     $("tabGTok").onclick = () => aba("tokens");
     $("tabGAvisos").onclick = () => aba("avisos");
     $("tabGFin").onclick = () => aba("financeiro");
+    $("gJogosBusca").addEventListener("input", carregarCatalogoJogos);
+    $("gJogosEmprestimosBusca").addEventListener("input", renderEmprestimosJogos);
+    $("gJogosAtualizar").onclick = carregarGerenciamentoJogos;
     $("gFinMes").value = new Date().toISOString().slice(0,7);
     $("gEstoqueData").value = new Date().toISOString().slice(0,10);
+    $("gEstoqueJogoData").value = new Date().toISOString().slice(0,10);
     $("gFinData").value = new Date().toISOString().slice(0,10);
     $("gFinAtualizar").onclick = carregarFinanceiroAdmin;
     $("gEstoqueCompra").addEventListener("submit", registrarCompraEstoque);
+    $("gEstoqueCompraJogo").addEventListener("submit", registrarCompraJogos);
     $("gFinDespesaForm").addEventListener("submit", registrarDespesaFinanceira);
 
     $("gAtualizarTokens").onclick = carregarTokensAdmin;
+    ["gTokenBusca", "gTokenStatusPedido", "gTokenStatusEstado"].forEach((id) => {
+      $(id).addEventListener(id === "gTokenBusca" ? "input" : "change", renderTokensAdmin);
+    });
+    $("gTokenLimpar").onclick = () => {
+      $("gTokenBusca").value = "";
+      $("gTokenStatusPedido").value = "";
+      $("gTokenStatusEstado").value = "";
+      renderTokensAdmin();
+    };
     $("gFormAviso").addEventListener("submit", salvarAvisoAdmin);
     $("gAvisoCancelar").onclick = resetAvisoAdmin;
     $("gAvisoAtualizar").onclick = carregarAvisosAdmin;
@@ -1827,21 +1976,163 @@
 
   function aba(qual) {
     $("tabGProd").classList.toggle("active", qual === "prod");
+    $("tabGJogos").classList.toggle("active", qual === "jogos");
     $("tabGPed").classList.toggle("active", qual === "ped");
     $("tabGTok").classList.toggle("active", qual === "tokens");
     $("tabGAvisos").classList.toggle("active", qual === "avisos");
     $("tabGFin").classList.toggle("active", qual === "financeiro");
     $("gProdutos").hidden = qual !== "prod";
+    $("gJogos").hidden = qual !== "jogos";
     $("gPedidos").hidden = qual !== "ped";
     $("gTokens").hidden = qual !== "tokens";
     $("gAvisos").hidden = qual !== "avisos";
     $("gFinanceiro").hidden = qual !== "financeiro";
     if (qual === "financeiro") carregarFinanceiroAdmin();
+    if (qual === "jogos") carregarGerenciamentoJogos();
     if (qual === "ped") carregarPedidosAdmin();
     if (qual === "tokens") carregarTokensAdmin();
     if (qual === "avisos") carregarAvisosAdmin();
   }
 
+
+  let modalJogoAdmin = null;
+  let jogoEmEdicao = null;
+
+  function categoriaJogo(nome){
+    const n=norm(nome);
+    if(/xadrez|damas|detetive|cara a cara/.test(n))return "Estratégia";
+    if(/uno|baralho|dominó/.test(n))return "Cartas e peças";
+    if(/twister|pula pirata|cai não cai/.test(n))return "Diversão";
+    if(/vida|imobiliário|ludo/.test(n))return "Tabuleiro";
+    return "Jogos de tabuleiro";
+  }
+  function editarJogoEstoque(j){
+    jogoEmEdicao=j;
+    $("gJogoEditarNome").value=j.nome||"";
+    $("gJogoEditarCategoria").value=categoriaJogo(j.nome);
+    $("gJogoEditarDescricao").value=j.descricao||"";
+    $("gJogoEditarValor").value=(Number(j.valor_reposicao_centavos||0)/100).toFixed(2);
+    $("gJogoEditarEstoque").value=String(j.quantidade_total??0);
+    $("gJogoEditarDisponivel").value=String(j.quantidade_disponivel??0);
+    $("gJogoEditarMsg").textContent="";
+    $("gJogoExcluir").hidden=false;
+    modalJogoAdmin.show();
+  }
+  let cacheJogosEstoque=[],cacheJogosEmprestimos=[];
+  const dataAdmin=v=>{if(!v)return null;const d=new Date(String(v).replace(" ","T")+"Z");return Number.isNaN(d.getTime())?null:d;};
+  const dataTextoAdmin=(v,hora=false)=>{const d=dataAdmin(v);return d?d.toLocaleDateString("pt-BR")+(hora?" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"—"):"—";};
+  const diasEmprestimo=v=>{const d=dataAdmin(v);return d?Math.max(0,Math.floor((Date.now()-d.getTime())/86400000)):0;};
+  async function carregarGerenciamentoJogos(){
+    const alvo=$("gJogosEmprestimosTabela");if(!alvo)return;
+    alvo.replaceChildren(h("p",{class:"text-secondary"},"Atualizando gerenciamento de jogos..."));
+    try{
+      const [estoque,emprestimos]=await Promise.all([api("/agendamentos/estoque"),api("/agendamentos")]);
+      cacheJogosEstoque=estoque;cacheJogosEmprestimos=emprestimos.filter(x=>x.recurso==="Jogos de Tabuleiro");
+      $("gJogosKpiTipos").textContent=String(estoque.length);
+      $("gJogosKpiTotal").textContent=String(estoque.reduce((s,x)=>s+Number(x.quantidade_total||0),0));
+      $("gJogosKpiAtivos").textContent=String(cacheJogosEmprestimos.filter(x=>x.status==="aprovado"&&x.retirado_em&&!x.devolvido_em).length);
+      $("gJogosKpiPendentes").textContent=String(cacheJogosEmprestimos.filter(x=>x.status==="pendente").length);
+      await carregarCatalogoJogos();renderEmprestimosJogos();
+    }catch(e){alvo.replaceChildren(h("div",{class:"alert alert-danger"},e.message));}
+  }
+  function renderEmprestimosJogos(){
+    const alvo=$("gJogosEmprestimosTabela");if(!alvo)return;
+    const q=norm($("gJogosEmprestimosBusca")?.value||"");
+    const xs=cacheJogosEmprestimos.filter(x=>norm((x.solicitante||"")+" "+(x.jogos||"")+" "+x.id).includes(q))
+      .sort((a,b)=>(a.status==="pendente"?0:1)-(b.status==="pendente"?0:1)||String(b.criado_em||"").localeCompare(String(a.criado_em||"")));
+    if(!xs.length){alvo.textContent="Nenhuma solicitação ou empréstimo encontrado.";return;}
+    const linhas=xs.map(x=>{
+      const aluno=x.solicitante||("Aluno #"+x.usuario_id),jogo=x.jogos||"Jogo não identificado";
+      let status=x.status==="pendente"?"Aguardando aprovação":x.status==="rejeitado"?"Recusado":x.devolvido_em?"Devolvido":x.retirado_em?(x.atrasado?"Em atraso":"Emprestado"):"Aprovado · aguardando retirada";
+      const estado=h("div",{},h("strong",{},status),h("small",{class:"d-block text-secondary"},x.retirado_em?"Retirado há "+diasEmprestimo(x.retirado_em)+" dia(s)":"Solicitado em "+dataTextoAdmin(x.criado_em,true)));
+      if(x.retirado_em&&!x.devolvido_em)estado.append(h("small",{class:"d-block "+(x.atrasado?"text-danger":"text-secondary")},"Devolver até "+dataTextoAdmin(x.fim)));
+      const acoes=h("div",{class:"d-flex flex-wrap gap-1"});
+      const action=(label,cls,fn)=>{const b=h("button",{type:"button",class:"btn btn-sm "+cls},label);b.addEventListener("click",fn);acoes.append(b);};
+      if(x.status==="pendente"){
+        action("Aprovar","btn-success",()=>alterarStatusEmprestimo(x.id,"aprovado"));
+        action("Recusar","btn-outline-danger",()=>alterarStatusEmprestimo(x.id,"rejeitado"));
+      }else if(x.status==="aprovado"&&!x.retirado_em&&!x.devolvido_em){
+        action("Confirmar entrega","btn-outline-info",()=>registrarRetiradaJogo(x.id));
+      }else if(x.status==="aprovado"&&x.retirado_em&&!x.devolvido_em){
+        action("Confirmar devolução","btn-success",()=>registrarDevolucaoJogo(x.id,"integro"));
+        action("Devolvido danificado","btn-outline-warning",()=>registrarDevolucaoJogo(x.id,"danificado"));
+        action("Jogo perdido","btn-outline-danger",()=>registrarDevolucaoJogo(x.id,"perdido"));
+      }
+      return h("tr",{},h("td",{},h("strong",{},aluno),h("small",{class:"d-block text-secondary"},"Pedido #"+x.id)),h("td",{},jogo),h("td",{},estado),h("td",{},acoes));
+    });
+    alvo.replaceChildren(tabela(["Aluno","Jogo","Situação e prazo","Ações administrativas"],h("tbody",{},linhas)));
+  }
+  async function alterarStatusEmprestimo(id,status){
+    const confirma=status==="aprovado"?"Aprovar a solicitação deste aluno?":"Recusar a solicitação deste aluno?";
+    if(!confirm(confirma))return;
+    try{await api("/agendamentos/"+id+"/status",{method:"PATCH",body:JSON.stringify({status})});await carregarGerenciamentoJogos();}
+    catch(e){alert(e.message);}
+  }
+  async function registrarRetiradaJogo(id){
+    if(!confirm("Confirmar que o jogo foi entregue ao aluno? O prazo de 14 dias começará agora."))return;
+    try{await api("/agendamentos/"+id+"/retirada",{method:"PATCH"});await carregarGerenciamentoJogos();}
+    catch(e){alert(e.message);}
+  }
+  async function registrarDevolucaoJogo(id,condicao){
+    const texto=condicao==="integro"?"Confirmar devolução do jogo em boas condições?":condicao==="danificado"?"Registrar que o jogo foi devolvido danificado?":"Registrar que o jogo não foi devolvido e foi considerado perdido?";
+    if(!confirm(texto))return;
+    try{
+      const r=await api("/agendamentos/"+id+"/devolucao",{method:"PATCH",body:JSON.stringify({condicao})});
+      if(r.cobranca_centavos)alert("Cobrança de reposição: "+valorReal(r.cobranca_centavos));
+      await carregarGerenciamentoJogos();
+    }catch(e){alert(e.message);}
+  }
+  async function carregarCatalogoJogos(){
+    const alvo=$("gJogosCatalogoTabela");if(!alvo)return;
+    try{
+      const jogos=await api("/agendamentos/estoque"),q=norm($("gJogosBusca").value||"");
+      const filtrados=jogos.filter(j=>!q||norm(j.nome+" "+categoriaJogo(j.nome)+" "+j.descricao).includes(q));
+      const linhas=filtrados.map(j=>{
+        const total=Number(j.quantidade_total||0),disponiveis=Number(j.quantidade_disponivel||0),emprestados=Math.max(0,total-disponiveis);
+        const status=disponiveis<=0?"Sem estoque":disponiveis<=2?"Estoque baixo":"Disponível";
+        const badge=h("span",{class:"badge "+(disponiveis<=0?"bg-danger":disponiveis<=2?"bg-warning text-dark":"bg-success")},status);
+        const editar=h("button",{type:"button",class:"btn btn-sm btn-outline-light"}, "Editar");
+        editar.addEventListener("click",()=>editarJogoEstoque(j));
+        return h("tr",{},h("td",{},j.nome),h("td",{},categoriaJogo(j.nome)),h("td",{},String(emprestados)),h("td",{},String(disponiveis)),h("td",{},badge),h("td",{},editar));
+      });
+      alvo.replaceChildren(tabela(["Jogo","Categoria","Emprestados","Estoque","Status","Editar"],h("tbody",{},linhas)));
+      if(!filtrados.length)alvo.textContent="Nenhum jogo encontrado.";
+    }catch(e){alvo.textContent=e.message;}
+  }
+  async function carregarEstoqueJogos() {
+    const alvo=$("gJogosTabela"); if(!alvo)return;
+    alvo.replaceChildren(h("p",{class:"text-secondary"},"Carregando estoque..."));
+    try {
+      const jogos=await api("/agendamentos/estoque"), sel=$("gJogoBaixaId");
+      sel.replaceChildren(...jogos.map(j=>h("option",{value:j.id},j.nome+" (disponíveis: "+j.quantidade_disponivel+")")));
+      if(!jogos.length)sel.append(h("option",{value:""},"Nenhum jogo cadastrado"));
+      const linhas=jogos.map(j=>h("tr",{},h("td",{},j.nome),h("td",{},j.descricao||"—"),h("td",{},String(j.quantidade_total)),h("td",{},String(j.quantidade_disponivel)),h("td",{},valorReal(j.valor_reposicao_centavos)),h("td",{},Number(j.quantidade_disponivel)>0?"Disponível":"Sem unidades")));
+      alvo.replaceChildren(tabela(["Jogo","Descrição","Total","Disponíveis","Reposição","Situação"],h("tbody",{},linhas)));
+    } catch(e) { alvo.replaceChildren(h("div",{class:"alert alert-danger"},e.message)); }
+  }
+  async function registrarCompraJogos(event) {
+    event.preventDefault(); const btn=event.submitter; if(btn)btn.disabled=true;
+    const msg=$("gJogosCompraMsg"); msg.textContent="Registrando compra...";
+    try {
+      const nome=$("gJogoNome").value.trim(), descricao=$("gJogoDescricao").value.trim();
+      const quantidade=Number($("gJogoQuantidade").value), valor=Math.round(Number($("gJogoReposicao").value||0)*100);
+      if(!nome||!Number.isInteger(quantidade)||quantidade<1||quantidade>500||!Number.isSafeInteger(valor)||valor<0)throw Error("Confira nome, quantidade e valor de reposição.");
+      await api("/agendamentos/estoque",{method:"POST",body:JSON.stringify({nome,descricao,quantidade,valor_reposicao_centavos:valor})});
+      msg.textContent="Compra registrada e unidades adicionadas ao estoque.";
+      $("gJogoNome").value=""; $("gJogoDescricao").value=""; $("gJogoQuantidade").value="1";
+    } catch(e) { msg.textContent=e.message; } finally { if(btn)btn.disabled=false; }
+  }
+  async function registrarBaixaJogos(event) {
+    event.preventDefault(); const btn=event.submitter; if(btn)btn.disabled=true;
+    const msg=$("gJogosBaixaMsg"); msg.textContent="Registrando baixa...";
+    try {
+      const id=$("gJogoBaixaId").value, quantidade=Number($("gJogoBaixaQtd").value), motivo=$("gJogoBaixaMotivo").value;
+      if(!id||!Number.isInteger(quantidade)||quantidade<1)throw Error("Selecione um jogo e uma quantidade válida.");
+      await api("/agendamentos/estoque/"+id+"/baixa",{method:"POST",body:JSON.stringify({quantidade,motivo})});
+      msg.textContent="Baixa registrada. O estoque foi atualizado.";
+      $("gJogoBaixaQtd").value="1"; await carregarEstoqueJogos();
+    } catch(e) { msg.textContent=e.message; } finally { if(btn)btn.disabled=false; }
+  }
 
   function valorReal(centavos) { return brl(Number(centavos || 0)); }
 
@@ -1857,11 +2148,20 @@
       $("gFinDespesas").textContent=valorReal(dados.despesas_centavos);
       $("gFinResultado").textContent=valorReal(dados.resultado_centavos);
       $("gFinResultado").classList.toggle("text-success",dados.resultado_centavos>=0);
+      $("gFinSaldoDisponivel").textContent=valorReal(dados.saldo_disponivel_centavos);
+      $("gFinSaldoDisponivel").classList.toggle("text-danger",Number(dados.saldo_disponivel_centavos)<0);
+      $("gFinSaldoDisponivel").classList.toggle("text-success",Number(dados.saldo_disponivel_centavos)>=0);
       $("gEstoqueProduto").replaceChildren(...produtos.map(p=>h("option",{value:p.id},p.nome+" (estoque: "+p.estoque+")")));
+      const jogosCompra=await api("/agendamentos/estoque");
+      $("gEstoqueJogoNome").replaceChildren(...jogosCompra.map(j=>h("option",{value:j.nome},j.nome+" (disponíveis: "+(j.quantidade_disponivel??0)+")")));
+      if(!jogosCompra.length)$("gEstoqueJogoNome").append(h("option",{value:""},"Cadastre um jogo primeiro"));
       if(!produtos.length)$("gEstoqueProduto").append(h("option",{value:""},"Cadastre um produto primeiro"));
-      const max=Math.max(1,...dados.grafico.flatMap(x=>[x.receita,x.despesas]));
+      await carregarEstoqueJogos();
+      const graficoDados=Array.isArray(dados.grafico)?dados.grafico:[];
+      const max=Math.max(1,...graficoDados.flatMap(x=>[Number(x.receita)||0,Number(x.despesas)||0]));
       const graf=$("gFinGrafico");graf.replaceChildren();
-      for(const item of dados.grafico){
+      if(!graficoDados.length)graf.append(h("p",{class:"small text-secondary"},"Ainda não há movimentações suficientes para montar o gráfico."));
+      for(const item of graficoDados){
         const coluna=h("div",{class:"tc-bar-month"});
         const barras=h("div",{class:"tc-bars"});
         barras.append(h("div",{class:"tc-bar",title:"Receita: "+valorReal(item.receita),style:"height:"+Math.max(2,item.receita/max*155)+"px;background:#0fc5a6"}));
@@ -1953,6 +2253,25 @@
     } catch(e){setMsg(msg,e.message);}
   }
 
+  async function registrarCompraJogos(event){
+    event.preventDefault();
+    const form=$("gEstoqueCompraJogo"),btn=form.querySelector('[type="submit"]');btn.disabled=true;
+    setMsg($("gEstoqueJogoMsg"),"Calculando compra e verificando saldo...","secondary");
+    try{
+      const result=await api("/admin/estoque/compras-jogos",{method:"POST",body:JSON.stringify({
+        nome:$("gEstoqueJogoNome").value,
+        quantidade:Number($("gEstoqueJogoQtd").value),
+        custo_unitario_centavos:Math.round(Number($("gEstoqueJogoCusto").value)*100),
+        data_compra:$("gEstoqueJogoData").value,
+        observacao:$("gEstoqueJogoObs").value.trim()
+      })});
+      form.reset();$("gEstoqueJogoData").value=new Date().toISOString().slice(0,10);
+      setMsg($("gEstoqueJogoMsg"),"Compra registrada: +"+result.quantidade+" unidade(s) de "+result.jogo.nome+". Total debitado: "+valorReal(result.valor_total_centavos)+".","success");
+      await Promise.all([carregarFinanceiroAdmin(),carregarGerenciamentoJogos()]);
+    }catch(e){setMsg($("gEstoqueJogoMsg"),e.message||"Não foi possível concluir a compra.");}
+    finally{btn.disabled=false;}
+  }
+
   async function registrarCompraEstoque(event){
     event.preventDefault();
     const btn=$("gEstoqueCompra").querySelector('[type="submit"]');btn.disabled=true;
@@ -1991,26 +2310,48 @@
     finally{btn.disabled=false;}
   }
 
+  let tokensAdminCache = [];
+
+  function renderTokensAdmin() {
+    const container = $("gTokensTabela");
+    if (!container) return;
+    const busca = norm($("gTokenBusca")?.value || "");
+    const statusPedido = $("gTokenStatusPedido")?.value || "";
+    const statusEstado = $("gTokenStatusEstado")?.value || "";
+    const agora = Date.now();
+    const filtrados = tokensAdminCache.filter((t) => {
+      const estado = t.usado ? "utilizado" : (t.expira_em && Number(t.expira_em) < agora ? "expirado" : "ativo");
+      const correspondeBusca = !busca || norm((t.cliente || "") + " " + (t.cliente_email || "")).includes(busca);
+      return correspondeBusca &&
+        (!statusPedido || t.pedido_status === statusPedido) &&
+        (!statusEstado || estado === statusEstado);
+    });
+    const contagem = $("gTokenContagem");
+    if (contagem) contagem.textContent = filtrados.length + " de " + tokensAdminCache.length + " token(s)";
+    if (!filtrados.length) {
+      container.replaceChildren(h("p", { class: "text-secondary py-3" },
+        tokensAdminCache.length ? "Nenhum token corresponde aos filtros selecionados." : "Ainda não há tokens de retirada."));
+      return;
+    }
+    const corpo = h("tbody", {}, filtrados.map((t) => h("tr", {},
+      h("td", {}, "#" + t.pedido_id),
+      h("td", {}, t.cliente || "—", h("div", { class: "small text-secondary" }, t.cliente_email || "")),
+      h("td", {}, h("code", { class: "fs-6" }, t.token)),
+      h("td", {}, STATUS[t.pedido_status] || t.pedido_status || "—"),
+      h("td", {}, PAG[t.pagamento_status] || t.pagamento_status || "Sem pagamento"),
+      h("td", {}, t.usado ? "Utilizado" : (t.expira_em && Number(t.expira_em) < agora ? "Expirado" : "Ativo")),
+      h("td", {}, t.expira_em ? new Date(Number(t.expira_em)).toLocaleString("pt-BR") : "—")
+    )));
+    container.replaceChildren(tabela(["Pedido", "Aluno", "Token", "Status pedido", "Pagamento", "Estado token", "Expiração"], corpo));
+  }
+
   async function carregarTokensAdmin() {
     const container = $("gTokensTabela");
     if (!container) return;
     container.replaceChildren(h("p", { class: "text-secondary" }, "Carregando tokens..."));
     try {
-      const tokens = await api("/admin/tokens");
-      if (!tokens.length) {
-        container.replaceChildren(h("p", { class: "text-secondary" }, "Ainda não há tokens de retirada."));
-        return;
-      }
-      const corpo = h("tbody", {}, tokens.map((t) => h("tr", {},
-        h("td", {}, "#" + t.pedido_id),
-        h("td", {}, t.cliente || "—", h("div", { class: "small text-secondary" }, t.cliente_email || "")),
-        h("td", {}, h("code", { class: "fs-6" }, t.token)),
-        h("td", {}, STATUS[t.pedido_status] || t.pedido_status || "—"),
-        h("td", {}, PAG[t.pagamento_status] || t.pagamento_status || "Sem pagamento"),
-        h("td", {}, t.usado ? "Utilizado" : (t.expira_em && t.expira_em < Date.now() ? "Expirado" : "Ativo")),
-        h("td", {}, t.expira_em ? new Date(t.expira_em).toLocaleString("pt-BR") : "—")
-      )));
-      container.replaceChildren(tabela(["Pedido", "Aluno", "Token", "Status pedido", "Pagamento", "Estado token", "Expiração"], corpo));
+      tokensAdminCache = await api("/admin/tokens");
+      renderTokensAdmin();
     } catch (e) {
       container.replaceChildren(h("div", { class: "alert alert-danger" }, e.message));
     }
@@ -2422,6 +2763,10 @@
           i.classList.toggle("ativo", i.getAttribute("href") === "#gerente")
         );
       carregarProdutosAdmin();
+      if (window.__tcHomeAbrirFinanceiro) {
+        window.__tcHomeAbrirFinanceiro = false;
+        document.getElementById("tabGFin")?.click();
+      }
     } else {
       secGerente.classList.add("d-none");
     }
@@ -2654,6 +2999,18 @@
 
     // Editor na própria aba Avisos: somente administradores.
     if (user.papel === "admin") {
+      const homeCard = document.querySelector("[data-home-admin-target]");
+      if (homeCard) {
+        homeCard.href = "#gerente";
+        homeCard.setAttribute("aria-label", "Abrir o Painel Administrativo na área Financeiro + Estoque");
+        const tag = homeCard.querySelector("[data-home-card-tag]");
+        const title = homeCard.querySelector(".aviso-title-card");
+        const description = homeCard.querySelector(".aviso-description");
+        if (tag) tag.textContent = "Administração";
+        if (title) title.textContent = "Painel Administrativo";
+        if (description) description.textContent = "Acesse a gestão de produtos, jogos, pedidos e o controle financeiro.";
+        homeCard.addEventListener("click", () => { window.__tcHomeAbrirFinanceiro = true; });
+      }
       ativarModoGerente();
       configurarEditorAvisosPagina();
       document.querySelector('a.menu-item[href="#pedidos"]')?.remove();
