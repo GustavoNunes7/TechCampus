@@ -330,7 +330,7 @@ r.get("/usuarios", autenticar, admin, (_req, res) =>
   res.json(
     db
       .prepare(
-        "SELECT id,nome,nome_preferencia,email,papel,admin_lider,turma,matricula,telefone,cpf,data_nascimento,genero,observacao,ativo,foto_url,criado_em FROM usuarios ORDER BY id DESC",
+        "SELECT id,nome,nome_preferencia,email,papel,admin_lider,turma,matricula,telefone,cpf,data_nascimento,genero,observacao,ativo,foto_url,criado_em FROM usuarios WHERE email NOT LIKE '%@conta.invalid' ORDER BY id DESC",
       )
       .all(),
   ),
@@ -475,7 +475,7 @@ r.get("/admin/pedidos", autenticar, admin, (req, res) => {
   if (status && !allowed(status, ["pendente", "aprovado", "rejeitado", "entregue", "cancelado"])) return bad(res, "Filtro de status inválido.");
   const rows = db.prepare(`
     SELECT p.id, p.usuario_id, p.status, p.observacao, p.criado_em,
-      u.nome AS cliente, u.email AS cliente_email,
+      CASE WHEN u.email LIKE '%@conta.invalid' THEN 'Conta Excluída' ELSE u.nome END AS cliente,\n      CASE WHEN u.email LIKE '%@conta.invalid' THEN NULL ELSE u.email END AS cliente_email,
       COALESCE(SUM(i.quantidade * i.preco_unitario_centavos),0) AS total_centavos,
       pg.id AS pagamento_id, pg.status AS pagamento_status, pg.metodo AS pagamento_metodo,
       pg.tipo_cartao, pg.parcelas, pg.valor_entregue_centavos, pg.troco_centavos
