@@ -493,7 +493,7 @@ r.get("/admin/tokens", autenticar, admin, (_req, res) => {
   const rows = db.prepare(`
     SELECT t.id, t.pedido_id, t.token, t.expira_em, t.usado, t.usado_em, t.criado_em,
       p.status AS pedido_status, p.criado_em AS pedido_criado_em,
-      u.nome AS cliente, u.email AS cliente_email,
+      CASE WHEN u.email LIKE '%@conta.invalid' THEN 'Conta Excluída' ELSE u.nome END AS cliente,\n      CASE WHEN u.email LIKE '%@conta.invalid' THEN NULL ELSE u.email END AS cliente_email,
       pg.status AS pagamento_status
     FROM tokens_retirada t
     JOIN pedidos p ON p.id=t.pedido_id
@@ -1252,7 +1252,7 @@ r.get("/documentos", autenticar, (req, res) =>
     req.usuario.papel === "admin"
       ? db
           .prepare(
-            "SELECT d.id,d.usuario_id,d.nome,d.mime,d.tamanho,d.status,d.observacao,d.criado_em,d.visualizado_em,d.visualizado_por,u.nome AS aluno,u.email AS aluno_email FROM documentos d JOIN usuarios u ON u.id=d.usuario_id ORDER BY d.id DESC",
+            "SELECT d.id,d.usuario_id,d.nome,d.mime,d.tamanho,d.status,d.observacao,d.criado_em,d.visualizado_em,d.visualizado_por,CASE WHEN u.email LIKE '%@conta.invalid' THEN 'Conta Excluída' ELSE u.nome END AS aluno,CASE WHEN u.email LIKE '%@conta.invalid' THEN NULL ELSE u.email END AS aluno_email FROM documentos d JOIN usuarios u ON u.id=d.usuario_id ORDER BY d.id DESC",
           )
           .all()
       : db
@@ -1418,7 +1418,7 @@ r.post("/formatura/destinos/:id/interesse",autenticar,(req,res)=>{
  }catch(err){if(String(err.message).includes("UNIQUE"))return res.status(409).json({erro:"Você já demonstrou interesse neste passeio."});throw err;}
 });
 r.get("/formatura/interesses",autenticar,admin,(req,res)=>{
- const rows=db.prepare(`SELECT i.id,i.destino_id,i.usuario_id,i.criado_em,d.nome AS passeio,u.nome,u.nome_preferencia,u.email,u.telefone,u.turma,
+ const rows=db.prepare(`SELECT i.id,i.destino_id,i.usuario_id,i.criado_em,d.nome AS passeio,CASE WHEN u.email LIKE '%@conta.invalid' THEN 'Conta Excluída' ELSE u.nome END AS nome,u.nome_preferencia,CASE WHEN u.email LIKE '%@conta.invalid' THEN NULL ELSE u.email END AS email,u.telefone,u.turma,
  COALESCE(p.exibir_email,0) AS exibir_email,COALESCE(p.exibir_telefone,0) AS exibir_telefone
  FROM formatura_interesses i JOIN formatura_destinos d ON d.id=i.destino_id JOIN usuarios u ON u.id=i.usuario_id
  LEFT JOIN preferencias_privacidade p ON p.usuario_id=u.id
@@ -1596,7 +1596,7 @@ r.post("/agendamentos/estoque/:id/baixa", autenticar, admin, (req,res) => {
 r.get("/agendamentos", autenticar, (req,res) => {
   const adminUser=req.usuario.papel==="admin";
   const rows=adminUser
-    ? db.prepare(`SELECT a.*,u.nome AS solicitante,
+    ? db.prepare(`SELECT a.*,CASE WHEN u.email LIKE '%@conta.invalid' THEN 'Conta Excluída' ELSE u.nome END AS solicitante,
       CASE WHEN a.recurso='Jogos de Tabuleiro' AND a.status='aprovado' AND a.devolvido_em IS NULL AND date(a.fim)<date('now') THEN 1 ELSE 0 END AS atrasado,
       CASE WHEN a.recurso='Jogos de Tabuleiro' AND a.status='aprovado' AND a.devolvido_em IS NULL AND date(a.fim)<=date('now','-7 days') THEN 1 ELSE 0 END AS atraso_sete_dias,
       (SELECT group_concat(e.nome || ' × ' || aj.quantidade, ', ')
@@ -1611,7 +1611,7 @@ r.get("/agendamentos", autenticar, (req,res) => {
 });
 r.get("/agendamentos/calendario", autenticar, (req,res) => {
  const adminUser=req.usuario.papel==="admin";
- const reservas=db.prepare(`SELECT a.id,a.usuario_id,a.recurso,a.inicio,a.fim,a.status,a.titulo,a.descricao,a.motivo_cancelamento,u.nome AS solicitante,u.email AS email_solicitante
+ const reservas=db.prepare(`SELECT a.id,a.usuario_id,a.recurso,a.inicio,a.fim,a.status,a.titulo,a.descricao,a.motivo_cancelamento,CASE WHEN u.email LIKE '%@conta.invalid' THEN 'Conta Excluída' ELSE u.nome END AS solicitante,CASE WHEN u.email LIKE '%@conta.invalid' THEN NULL ELSE u.email END AS email_solicitante
  FROM agendamentos a JOIN usuarios u ON u.id=a.usuario_id
  WHERE a.recurso='Quadra' AND a.status IN (${adminUser?"'pendente','aprovado'":"'aprovado'"})
  AND NOT EXISTS (
