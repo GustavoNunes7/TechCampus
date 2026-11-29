@@ -287,7 +287,7 @@ r.get("/admin/pagamentos", autenticar, admin, tentar((req, res) => {
   if (st && !["pendente", "confirmado", "cancelado"].includes(st)) throw new HttpErro(400, "Status inválido.");
   const rows = db.prepare(`
     SELECT pg.*, p.status AS pedido_status, p.criado_em AS pedido_criado_em,
-           u.nome AS aluno, u.email AS aluno_email,
+           CASE WHEN u.email LIKE '%@conta.invalid' THEN 'Conta Excluída' ELSE u.nome END AS aluno,\n            CASE WHEN u.email LIKE '%@conta.invalid' THEN NULL ELSE u.email END AS aluno_email,
            (SELECT GROUP_CONCAT(pr.nome || ' (x' || i.quantidade || ')', ', ')
               FROM itens_pedido i JOIN produtos pr ON pr.id=i.produto_id WHERE i.pedido_id=p.id) AS itens
     FROM pagamentos pg
@@ -343,7 +343,7 @@ function receitas({ de, ate }) {
     SELECT pg.id, pg.pedido_id, pg.metodo, pg.tipo_cartao, pg.parcelas, pg.valor_centavos,
            pg.valor_entregue_centavos, pg.troco_centavos,
            COALESCE(pg.confirmado_em, pg.criado_em) AS data_ref,
-           u.nome AS aluno
+           CASE WHEN u.email LIKE '%@conta.invalid' THEN 'Conta Excluída' ELSE u.nome END AS aluno
     FROM pagamentos pg
     JOIN pedidos p ON p.id=pg.pedido_id
     JOIN usuarios u ON u.id=p.usuario_id
