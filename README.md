@@ -1,4 +1,4 @@
-# DEMO_TC — TechCampus
+# TechCampus
 
 Versão demonstrativa do sistema de gestão de associações educacionais.
 
