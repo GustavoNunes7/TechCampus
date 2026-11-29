@@ -105,7 +105,9 @@
       if (["cancelado", "rejeitado"].includes(pedido.status)) {
         corpo.append(texto("div", "alert alert-secondary mb-0", "Este pedido foi encerrado e não possui token ativo."));
       } else if (pedido.status === "entregue") {
-        corpo.append(texto("div", "alert alert-success mb-0", "Retirada concluída. O token não pode ser reutilizado."));
+        corpo.append(texto("div", "alert alert-success mb-0", "Token validado e retirada concluída! Produto liberado pela máquina. O token não pode ser reutilizado."));
+      } else if (pedido.token_validado_em) {
+        corpo.append(texto("div", "alert alert-success mb-0", "Token validado com sucesso! Pagamento confirmado. Aguardando a máquina liberar o produto."));
       } else {
         const tokenInfo = pedido.tokenInfo;
         if (tokenInfo?.token) {
@@ -114,11 +116,13 @@
           const codigo = texto("div", "fs-2 fw-bold text-success", tokenInfo.token);
           codigo.style.letterSpacing = ".2em";
           bloco.append(codigo);
-          if (tokenInfo.expiraEm) {
+          if (tokenInfo.expiraEm && !pedido.token_validado_em) {
             const contador = texto("div", "small fw-semibold text-success mt-2", "");
             contador.dataset.tokenExpira = String(tokenInfo.expiraEm);
             contador.textContent = `Tempo restante: ${formatarTempo(tokenInfo.expiraEm - Date.now())}`;
             bloco.append(contador);
+          } else if (pedido.token_validado_em) {
+            bloco.append(texto("div", "small fw-semibold text-success mt-2", "Token validado — contagem encerrada."));
           }
           const copiar = texto("button", "btn btn-sm btn-outline-secondary mt-2", "Copiar token");
           copiar.type = "button";
