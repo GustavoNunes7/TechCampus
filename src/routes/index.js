@@ -1865,6 +1865,8 @@ r.patch("/chamados/:id", autenticar, admin, (req, res) => {
 // TROCA DE SENHA
 r.use(require("./senha"));
 
+// INTEGRAÇÃO COM A MÁQUINA IOT
+r.use(require("./iot"));
 // ROTA 404
 r.use((req, res) => { console.warn(`[API 404] ${req.method} ${req.originalUrl}`); return res.status(404).json({ erro: "Rota não encontrada.", caminho: req.originalUrl, metodo: req.method }); });
 module.exports = r;
