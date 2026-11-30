@@ -1051,10 +1051,11 @@ r.post(["/iot/validar", "/iot/validate"], iotLimit, (req, res) => {
   if (!/^\d{6}$/.test(token)) return res.status(400).json({ valido: false, erro: "Informe um token numérico de 6 dígitos." });
   const registro = db.prepare(`
     SELECT t.*, p.id pedido_id, p.usuario_id, p.status pedido_status,
-           pg.status pagamento_status,
+           pg.status pagamento_status, u.nome nome_aluno,
            GROUP_CONCAT(pr.nome || ' (x' || i.quantidade || ')', ', ') produtos
     FROM tokens_retirada t
     JOIN pedidos p ON p.id=t.pedido_id
+    JOIN usuarios u ON u.id=p.usuario_id
     JOIN pagamentos pg ON pg.pedido_id=p.id
     JOIN itens_pedido i ON i.pedido_id=p.id
     JOIN produtos pr ON pr.id=i.produto_id
@@ -1079,6 +1080,7 @@ r.post(["/iot/validar", "/iot/validate"], iotLimit, (req, res) => {
     valido: true,
     pedidoId: registro.pedido_id,
     produtos: registro.produtos,
+    nomeAluno: registro.nome_aluno,
     expiraEm: registro.expira_em,
     validadoEm: atualizado.token_validado_em
   });
