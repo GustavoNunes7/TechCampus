@@ -18,25 +18,6 @@ O TechCampus reúne em um único sistema os fluxos de gestão e atendimento da a
 - Notificações relacionadas às operações do sistema.
 - Integração com o aplicativo mobile e o dispositivo IoT.
 
-## Imagens do projeto
-
-Adicione as capturas de tela e fotos nas pastas indicadas e substitua os caminhos abaixo.
-
-### Tela inicial
-![Tela inicial do TechCampus](docs/images/tela-inicial.png)
-
-### Área do aluno
-![Área do aluno](docs/images/area-aluno.png)
-
-### Painel administrativo
-![Painel administrativo](docs/images/painel-admin.png)
-
-### Catálogo e pedidos
-![Catálogo e pedidos](docs/images/catalogo-pedidos.png)
-
-### Máquina IoT
-![Protótipo da máquina IoT](docs/images/maquina-iot.png)
-
 ## Tecnologias
 
 - Node.js
